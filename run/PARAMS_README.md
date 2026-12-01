@@ -417,17 +417,31 @@ in a binary or a close encounter. It simply saves testing stars that cannot
 be. Binaries already in the initial conditions are all tested at the start,
 whatever their timesteps.
 
-### `gclose` (standard value 1.0e-6)
+### `gclose` (standard value 1.0e-7)
 A bound pair becomes a Kepler binary when its gamma (at apocentre) is below
 this. A regularised pair becomes a Kepler binary in the same way, and a
 regularised group of three that is a stable hierarchy is frozen when its
 gamma is below this.
 
-### `gopen` (standard value 1.0e-5)
+### `gopen` (standard value 1.0e-6)
 A Kepler binary, or a frozen triple, whose gamma rises above this becomes a
 regularised group (or, with `fewbody` off, is split back into its stars). It
 must be larger than `gclose`; the gap stops a binary being changed back and
 forth.
+
+A Kepler binary ignores its perturbers altogether, so whatever they would
+have done to it below `gopen` is lost - and shows up as an energy jump when
+the binary becomes part of a group. The standard values were 1e-6 and 1e-5
+until December 2026; they were lowered (to about kira's) because:
+- in binary-single scattering (equal masses, v/v_c = 0.25, 100 close
+  encounters, against an independent integrator at rtol 1e-12) the largest
+  energy error fell from 1e-6 to 1e-8, and the final binary energies agreed
+  with the reference to 1e-9 in 50 cases instead of 34 - as often as the
+  reference agreed with itself at rtol 1e-10;
+- cool fractals with primordial binaries and triples (0.5 Myr): energy
+  errors 2 to 3 times smaller, for 10-30% more time; a Plummer sphere of 500
+  binaries: 7e-9 instead of 1.3e-8, for 1.8 times the time.
+If speed matters more than accuracy, 1e-6 and 1e-5 are still fine.
 
 ### `fewbody` (switch, standard value `.true.`)
 `.true.` uses regularised groups. With `.false.` only Kepler binaries are

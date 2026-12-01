@@ -402,9 +402,10 @@ Known limits of the new parts:
   orbit by orbit, which is accurate but can be slow: the next step would be
   'slow-down' (Mikkola & Aarseth 1996), which follows such a system by its
   orbit-averaged motion, Kozai cycles and all;
-- perturbations of a Kepler binary below `gopen` are ignored, which sets the
-  accuracy of binaries that pass in and out of that range (about 1e-5 of the
-  binary's energy in a flyby; the regularised treatment alone gets 1e-10);
+- perturbations of a Kepler binary below `gopen` (now 1e-6) are ignored,
+  which sets the accuracy of binaries that pass in and out of that range
+  (about 1e-6 of the binary's energy in a flyby with the old 1e-5, 1e-8 with
+  1e-6; the regularised treatment alone gets 1e-10);
 - a regularised group sees another group nearby as a point mass, until
   the other's own perturbation passes `gfew` and the two are merged or one
   is split up;

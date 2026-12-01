@@ -371,3 +371,113 @@ fix for the first is still to resolve group perturbers into their stars
 inside each other's integration.
 
 The 25 tests pass.
+
+
+## Addendum, 1 Dec: can the results be trusted? Cool fractals with binaries and triples
+
+Asked: tests of merging clumps containing higher-order multiples - the
+user wants to trust the results of letting a cool fractal with binaries and
+triples go, as the multiples interact and it collapses into small-N
+clusters that interact. Accuracy matters more than speed (N up to a few
+thousand, ensembles).
+
+### Test clusters
+Throwaway Python generator (not in the repo; the user's own codes will make
+the real initial conditions): 500 systems in a fractal (D = 1.6, R = 1 pc,
+Q = 0.3), primaries from the IMF (0.08-50 Msun); 45% binaries (log P/days
+normal 5.03, 2.28, kept for 2-5000 AU; q flat 0.1-1; thermal e, capped at
+0.95), 15% triples (inner as a binary below 1000 AU; outer up to 1e4 AU,
+stable by Mardling & Aarseth). About 880 stars per cluster, six clusters.
+
+### A crash, found and fixed
+The first run stopped at 0.026 Myr: "the regularised integration of a group
+failed". A dense-output interval of zero length (a landing that ended
+within rounding of the node before) made `arstate` divide by zero; the
+stars' velocities were NaN, then a c.o.m.'s jerk and position, then the
+tidal tensor of every group it perturbed. `addnode` now replaces a node at
+the time of the last one, and `arstate` cannot divide by zero.
+
+### Conservation
+Six clusters, 1 Myr, standard settings: largest |dE/E| 9e-7 to 1.5e-5 in
+11-21 min each; angular momentum to better than 4e-6. With primordial
+binaries the total energy is dominated by them (in one cluster a 45 + 23 Msun
+binary at 5.5 AU held 180 times the cluster's own energy), so the error
+against the cluster's own energy (c.o.m. motion of the systems plus their
+mutual potential) is the fairer figure: 1e-5 to 3e-4 at standard settings.
+The 3e-4 was a steady drift of that one binary's energy, 1e-6 of it per Myr
+(3e-12 per orbit) - physically negligible; gone with the tighter settings
+below.
+
+### Convergence of the results
+The same six clusters to 0.5 Myr at standard settings (eta 0.01, etap
+0.05) and tight ones (eta 0.005, etap 0.025, artol 1e-12, gclose 1e-7,
+gopen 1e-6). Individual runs are chaotic, so the question is whether the
+statistics agree:
+
+| per cluster (mean of 6) | standard | tight |
+|---|---|---|
+| binaries | 145.2 | 145.0 |
+| triples | 18.8 | 17.8 |
+| quadruples and higher | 4.7 | 5.3 |
+| primordial binaries surviving | 120.0 | 120.7 |
+| exchanges | 51.5 | 51.0 |
+| escapers | 42.8 | 45.3 |
+
+Pooled binaries (1029 and 1030): semi-major axis KS p = 0.93,
+eccentricity 0.55, binding energy 0.99. Even cluster by cluster the counts
+agree closely. Energy against the cluster's own: standard 1.3e-5 to
+1.6e-4, tight 1.1e-5 to 9e-5.
+
+(Multiples were found hierarchically: the most bound mutual pair of nodes is
+joined if bound and its a < 0.5 x the distance to the next node. In a cold
+fractal neighbouring systems are often bound to each other at 0.01-0.05 pc,
+so "multiple" is partly a matter of definition; the same definition was
+used for both ensembles.)
+
+A first tight ensemble also had gfew = 0.003 and gpert = 1e-8; it was far
+too slow (the perturber lists, and with them `arsetup`, which rebuilds the
+weak perturbers' tidal tensor at every integration of a group, grow with
+1/gpert) and was stopped. Changing gfew changes what is regularised, so it
+is a test of the scheme rather than of accuracy; not done yet.
+
+### Binary-single scattering against an independent integrator
+Equal masses, a = 10 AU circular binary, close encounters (pericentre
+within 2a), the same cases through HENDOS (a test build in which a multiple
+always pays, so that three bodies follow the cluster code path) and through
+scipy's DOP853 at rtol 1e-12 (and 1e-10 as a control: how much chaos alone
+changes the answer).
+
+v/v_c = 0.25, 100 cases:
+
+| | flyby | exchange | still a bound triple |
+|---|---|---|---|
+| reference, rtol 1e-12 | 53 | 31 | 16 |
+| HENDOS | 57 | 32 | 11 |
+
+HENDOS has the same outcome as the reference about as often as the
+reference at rtol 1e-10 does (51 and 53 of the first 70), and the final
+binding energies are indistinguishable (KS p = 0.79). v/v_c = 1, 30 cases:
+all the same outcomes, binary energies to 1e-9.
+
+(A harness error was found on the way: the end time was converted to Myr
+with the G = 1 time unit, so HENDOS ran 15 times longer than the reference
+and every resonance had ended. And at v = v_c the total energy is zero by
+definition, so relative energy errors there are meaningless.)
+
+### The Kepler thresholds: new defaults
+The largest HENDOS energy errors in the scatterings, 1e-6, were the
+perturbations a Kepler binary ignores below `gopen`, lost when it became
+part of a triple. With gclose = 1e-7 and gopen = 1e-6 (were 1e-6, 1e-5):
+largest error 1e-8, and the binary energies agreed with the reference to
+1e-9 in 50 of 100 cases instead of 34. In the fractals (standard eta)
+energy errors 2-3 times smaller for 10-30% more time; Plummer with 500
+binaries 7e-9 instead of 1.3e-8, for 1.8 times the time. These are now the
+standard values.
+
+### Still open
+- gfew sensitivity of the statistics (a test of the scheme);
+- `arsetup` cost with long perturber lists (the weak tidal tensor need
+  not be rebuilt every time);
+- group-group point-mass treatment below gfew (as before).
+
+The 25 tests pass.

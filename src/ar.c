@@ -497,6 +497,13 @@ static void addnode(int k, const arsys *s, const double *y)
     dense_t *d = &dn[k];
     int nm = s->nm;
     if (d->nn == 0) d->nm = nm;
+    /* a node at the time of the last one replaces it: two nodes at one
+     * time make an interval of zero length, and interpolating in it
+     * (arstate) divides by zero (found: a landing that ended within
+     * rounding of the node before; the velocities of the group's stars
+     * came out NaN, and with them the c.o.m.'s jerk, in a fractal with
+     * primordial binaries) */
+    if (d->nn > 0 && s->t0 + y[0] <= d->t[d->nn - 1]) d->nn--;
     if (d->nn >= d->cap) {
         d->cap = d->cap ? 2 * d->cap : 64;
         d->t = realloc(d->t, sizeof(double) * (size_t)d->cap);
@@ -547,7 +554,19 @@ int arstate(int k, double t, double *mm, vec3 *x, vec3 *u)
             int mid = (lo + hi) / 2;
             if (d->t[mid] <= t) lo = mid; else hi = mid;
         }
-    double dt = d->t[hi] - d->t[lo], tau = (t - d->t[lo]) / dt;
+    double dt = d->t[hi] - d->t[lo];
+    if (!(dt > 0.0)) {                 /* (cannot happen now - see addnode) */
+        const double *pn = d->s + (size_t)hi * 10 * (size_t)nm;
+        for (int l = 0; l < nm; l++) {
+            mm[l] = pn[10 * l];
+            for (int q = 0; q < 3; q++) {
+                x[l][q] = pn[10 * l + 1 + q];
+                u[l][q] = pn[10 * l + 4 + q];
+            }
+        }
+        return nm;
+    }
+    double tau = (t - d->t[lo]) / dt;
     tau = fmin(1.0, fmax(0.0, tau));
     double t2 = tau * tau, t3 = t2 * tau, t4 = t3 * tau, t5 = t4 * tau;
     double h0 = 1 - 10 * t3 + 15 * t4 - 6 * t5, h1 = tau - 6 * t3 + 8 * t4 - 3 * t5;

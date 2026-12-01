@@ -306,7 +306,7 @@ void readparams(const char *pfile)
     nensemble = 1; nparallel = 1; ensfirst = 1;
     useac = 0; nnbopt = 0; nnbmax = 0; etar = 0.01;
     usetree = 0; theta = 0.5; nleaf = 8; ntreebuild = 10; etatree = 0.03;
-    dtclose = 100.0; gclose = 1.e-6; gopen = 1.e-5;
+    dtclose = 100.0; gclose = 1.e-7; gopen = 1.e-6;
     nompmin = 32; nompj = 1024;
 
     if (!parsefile(pfile)) {

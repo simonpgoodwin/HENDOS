@@ -252,9 +252,9 @@
   dtclose = 100.0          ! [100]   only stars with timesteps shorter
                            !         than this (yr) are checked
 
-  gclose  = 1.0e-6         ! [1e-6]  Kepler binary if gamma (at
+  gclose  = 1.0e-7         ! [1e-7]  Kepler binary if gamma (at
                            !         apocentre) < gclose
-  gopen   = 1.0e-5         ! [1e-5]  ... until gamma > gopen, when it is
+  gopen   = 1.0e-6         ! [1e-6]  ... until gamma > gopen, when it is
                            !         regularised (must be > gclose)
 
   fewbody = .true.         ! [.true.]  regularised groups (perturbed
