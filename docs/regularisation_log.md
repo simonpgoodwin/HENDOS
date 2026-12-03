@@ -481,3 +481,30 @@ standard values.
 - group-group point-mass treatment below gfew (as before).
 
 The 25 tests pass.
+
+## Addendum, 3 December: convergence checked with the Allison & Goodwin finder
+The standard vs tight comparison of 1 December counted systems by energy.
+Observers (and our papers) count them from positions, so it was redone with
+the binary and multiple-system finder of Allison & Goodwin (2011), now
+ported into the analysis tools (`find_systems` in
+`analysis/hendosanalysis.py`; see the analysis README). The port gives the
+same systems star for star as a literal transliteration of the Fortran.
+
+At 0.5 Myr, six clusters each (standard / tight):
+
+| | standard | tight |
+|---|---|---|
+| pairs | 120.8 | 125.8 |
+| bound pairs | 109.2 | 113.3 |
+| triples | 27.7 | 27.2 |
+| 4 or more | 24.7 | 22.3 |
+
+KS p = 0.98 for log a of the bound pairs and 0.45 for e. All within the
+seed-to-seed scatter: converged by this measure too.
+
+Note on the finder in these clusters: at t = 0 it finds nearly all the true
+binaries, but only about a third as isolated pairs - the rest are in bound
+"higher-order systems" of up to 9-10 stars, which are the dense cold knots
+of the fractal. And as in the Fortran, a star already in one system can be
+linked into a later one (5-108 stars per snapshot here). Left as it is for
+now (it is the published method).
