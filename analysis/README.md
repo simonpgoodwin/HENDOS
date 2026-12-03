@@ -101,6 +101,33 @@ labelled numbers), and all of them appear in the viewer's QUANTITY list.
 | bound mass | mass in those stars |
 | furthest star | distance of the furthest star from the centre of mass |
 | Q parameter | Q of Cartwright & Whitworth (2004) in the x-y projection (needs scipy) |
+| multiple systems | potential binaries and higher-order systems found from positions (Allison & Goodwin 2011), and how many of each are bound (needs scipy) |
+
+### Multiple systems
+`find_systems(pos, just=False)` is the binary and multiple-system finder of
+Allison & Goodwin (2011, MNRAS 415, 1967), ported from their Fortran
+`binfinder`. It works from positions alone, as an observer would: mutual
+nearest neighbours closer than the local typical spacing are potential
+binaries, and from each of them the nearest and second-nearest neighbours of
+the members are linked in to find higher-order systems. It returns one
+integer per star, 0 or the number of its system. `system_energies(snap,
+idsys)` then gives each system's members, mass, internal energy, whether it
+is bound and, for pairs, a and e.
+```python
+ids = ha.find_systems(snap.pos)
+for s in ha.system_energies(snap, ids):
+    print(s['nstar'], s['bound'], s.get('a_au'))
+```
+The port follows the Fortran step by step, including the order in which stars
+are looked at (which changes the result a little), and gives the same systems
+star for star as a literal line-by-line translation on test clusters of about
+900 stars. Two things it does differently: double precision (the Fortran is
+single, which resolves only about 0.02 AU at 1 pc from the origin), and the
+count of systems comes from the final membership. As in the Fortran, a star
+already in one system can be linked into a later one and then belongs to the
+later one; in a cool fractal with primordial multiples that happened to 5-100
+stars per snapshot, so a census from the Fortran's own `nsys` can count a few
+systems that have lost members to later ones.
 
 ### Adding your own
 Write a function in `hendosanalysis.py` with `@quantity(...)` above it. It
