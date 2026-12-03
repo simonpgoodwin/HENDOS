@@ -169,3 +169,24 @@ header lines it does not know.
   written - total mass, half-mass radius, virial ratio, velocity dispersion -
   so it shows what your changes actually did.
 - All stars are single. Binaries and multiple systems are not made yet.
+
+## To do: a careful look at the whole generator
+Noted 3 December 2026, at the user's request: when we come to the initial
+conditions generator properly, go through it carefully with the aim of
+giving the user very fine control over every detail.
+
+Already waiting to go in: the user's binary and triple routines
+(`makebinary.f90`, kept outside the repo for now). `makesimbinary` makes a
+binary at a random time in its orbit, with an isotropic orientation.
+`maketriple` builds a triple from two such orbits. It draws the inner and
+outer a and e from distributions the user chooses (`drawval`), and rejects
+triples whose outer pericentre is less than `fstab` times the inner
+apocentre. Points to settle then:
+- Which orbit absorbs the rejection (`keepin`), since it changes the
+  distributions that come out.
+- A sharper stability criterion (Mardling & Aarseth) as an option.
+- How masses and mass ratios are chosen.
+- Quadruples and higher multiples.
+- Where the multiples sit in the fractal or Plummer structure, and with
+  what velocities.
+
