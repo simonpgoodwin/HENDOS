@@ -99,7 +99,6 @@ def velocity_dispersion(snap):
     return np.sqrt((snap.m * speed(snap) ** 2).sum() / snap.m.sum())
 
 
-
 # ----------------------------------------------------------------------
 # multiple systems
 # ----------------------------------------------------------------------
@@ -265,6 +264,7 @@ def multiple_systems(snap):
     nh = [s for s in sy if s['nstar'] > 2]
     return {'binaries': len(nb), 'bound binaries': sum(s['bound'] for s in nb),
             'higher-order': len(nh), 'bound higher-order': sum(s['bound'] for s in nh)}
+
 
 @quantity('virial ratio', 'Virial ratio', '')
 def virial_ratio(snap):

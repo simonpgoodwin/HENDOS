@@ -15,7 +15,7 @@ functions listed here change, change this in the same edit.**
 | `maketestdata.py` | makes a few test files to try the viewer on (not a HENDOS run); with a number, a test ensemble too |
 
 Needs Python 3 with `numpy` and `matplotlib`. `scipy` is needed only for the Q
-parameter, and `ffmpeg` only for mp4 movies (without it an animated GIF is
+parameter and the multiple-system finder, and `ffmpeg` only for mp4 movies (without it an animated GIF is
 written). Nothing else to install: the window uses matplotlib's own buttons.
 
 ## Starting the viewer
