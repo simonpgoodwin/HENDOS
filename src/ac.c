@@ -62,6 +62,10 @@
 #include "hendos.h"
 
 #define NACMIN 200   /* below this many stars the scheme is switched off */
+/* >>> CHANGE HERE: a body's regular step may be at most 2^ACRATIO of its
+ * irregular steps (see aclevel). Larger is cheaper, smaller more accurate in
+ * close encounters. */
+#define ACRATIO 6
 
 /* the neighbour scheme is switched off, and the user told, if there are
  * fewer than NACMIN stars: a neighbour list is then a large part of the
@@ -375,16 +379,37 @@ void acaccept(int i)
  * than the regular step */
 void aclevel(int i)
 {
+    int acr = ACRATIO;
     if (lreg[i]) {
         int kr = getlevel(dtwr[i]);
         if (kr < levr[i]) kr = levr[i] - 1;
+        /* no more than ACRATIO levels above the irregular step (below) */
+        if (kr < lev[i] - acr) kr = lev[i] - acr;
         levr[i] = commlev(kr, tk[i]);
         dtreg[i] = (int64_t)1 << (kmax - levr[i]);
         lreg[i] = 0;
+    } else if (lev[i] - levr[i] > acr) {
+        /* a close encounter has begun part way through a long regular
+         * step: end the regular step at this body's next step, not up to
+         * 2^(lev - levr) irregular steps later. The regular-force correction
+         * (dreg, dvreg) is applied all at once at the end of a regular
+         * step; over a long one, in a close encounter, it is a sudden
+         * shift against the strong force of the close neighbour, which is
+         * an energy error (9e-5 of a 1000-star Plummer sphere's energy in
+         * one fly-by at 80 AU, with lev - levr = 13). dtreg is then not a
+         * power of two, which is allowed: the corrector uses dtreg itself. */
+        dtreg[i] = tk[i] + dtk[i] - treg[i];
     }
     if (lev[i] < levr[i]) {
         lev[i] = levr[i];
         dtk[i] = (int64_t)1 << (kmax - lev[i]);
+    }
+    /* the irregular steps must land exactly on the end of the regular
+     * step (always so when dtreg is a power of two, as above) */
+    int64_t trem = treg[i] + dtreg[i] - tk[i];
+    while (lev[i] < kmax && (dtk[i] > trem || trem % dtk[i] != 0)) {
+        lev[i]++;
+        dtk[i] >>= 1;
     }
 }
 

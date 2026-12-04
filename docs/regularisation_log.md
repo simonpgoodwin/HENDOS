@@ -508,3 +508,53 @@ binaries, but only about a third as isolated pairs - the rest are in bound
 of the fractal. And as in the Fortran, a star already in one system can be
 linked into a later one (5-108 stars per snapshot here). Left as it is for
 now (it is the published method).
+
+## Addendum, 4 December: short and medium kira benchmarks, and a neighbour-scheme fix
+The user's benchmark (3 seeds each of the 1k fractal, 1k equal-mass and
+IMF Plummer spheres, and 4k Plummer; HENDOS at eta 0.04, 0.02, 0.01, kira
+at 0.2, 0.1, 0.05; one thread), with the code of 3 December (789ee84).
+
+- **Plummer, direct:** HENDOS converges cleanly with eta, to 1e-9 at
+  eta = 0.01 (kira at 0.05: 6e-9 to 1e-8), in about half kira's time (1k:
+  47 s against 110 s; 4k: 940 s against 1720 s).
+- **Fractals:** HENDOS direct and neighbours 1e-6 to 2.5e-5 at every eta,
+  in 200-900 s; kira 1e-4 to 1.4e-2, and twice it stopped before 5 Myr.
+  Without regularisation HENDOS is 5e-4 to 3e-2. The half-mass radii of all
+  the codes and modes agree within the scatter between runs. The HENDOS
+  error does not fall with eta: it is set by group events, not truncation.
+- **Plummer, neighbours: a floor of 1e-7, and jumps** (9.4e-5 in one run,
+  1.1e-6 in another), not seen with direct summation.
+
+### The neighbour-scheme jumps: found and fixed
+Reproduced here from the kira copy of the initial conditions (seed 1, eta
+0.04: the same 9.418e-5 in the same interval). With HENDOS_TRACE and a
+scratch per-star energy audit, the whole jump was one block at 1.625 Myr,
+in one star: a fly-by of two stars at 80 AU at 6.8 km/s (escape speed for
+the pair at that distance is 6.7 km/s), each in the other's neighbour list,
+with irregular steps at level 17 and regular steps at level 4 - 8192
+irregular steps to one regular step. The regular-force correction (dreg,
+dvreg: the part of the slow force that the linear extrapolation missed over
+the regular step) is applied all at once at the end of a regular step;
+after 0.031 Myr it was a shift of about half an AU, applied at closest
+approach, against the pair's strong force. That is the energy lost, and in
+a marginally bound pair it can decide the outcome.
+
+Fix (ac.c, `aclevel`): a body's regular step is at most 2^ACRATIO = 64 of
+its irregular steps. When a close encounter starts part way through a long
+regular step, the regular step is ended at the body's next step (dtreg is
+then not a power of two, which the corrector allows), and after a regular
+step the new regular level is kept within ACRATIO of the irregular level. A
+guard makes the irregular steps land exactly on the end of the regular step.
+
+Results, Plummer 1k neighbours, 10 Myr (largest |dE/E|, seeds 1-3):
+
+| eta | before | after |
+|---|---|---|
+| 0.04 | 9.4e-5, 8.7e-6, 4.9e-7 | 5.1e-7, 3.3e-7, 1.3e-7 |
+| 0.02 | 3.6e-7, 3.0e-7, 1.5e-7 | 2.6e-8, 1.5e-8, 2.3e-8 |
+| 0.01 | 2.4e-7, 1.1e-6, 7.2e-8 | 9.0e-9, 9.3e-9, 1.4e-8 |
+
+IMF Plummer, eta 0.01: 8e-9 to 5e-8. Cost: 5 per cent more time (30 s
+against 28 s here). Fractals (neighbours, eta 0.02): 5.3e-6 and 9.2e-6
+(were 8.3e-6 and 7.3e-6), the same level - their errors are the groups'.
+The 25 tests pass.

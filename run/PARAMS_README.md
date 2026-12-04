@@ -302,6 +302,18 @@ energy error by about 200. A quarter of `eta` is a good choice: on a
 1000-star Plummer sphere (10 Myr, `eta` = 0.01), `etar` = 0.0025 gave
 6e-8, against 5e-8 with direct summation, in two-thirds of the time.
 
+Close encounters. A star's regular step is never more than 2^6 = 64 times
+its irregular step: when a close encounter starts part way through a long
+regular step, the regular step is ended early. The correction of the slow
+force over a regular step is applied all at once at its end; after a long
+regular step, at the closest approach of a fly-by, that sudden shift costs
+energy against the strong pull of the close neighbour. Before this limit was
+added (4 December 2026) one fly-by at 80 AU cost 9e-5 of a 1000-star Plummer
+sphere's energy. With the limit the neighbour scheme converges with `eta` like
+direct summation: on 1000-star Plummer spheres (10 Myr, `etar` = `eta`/4) the
+largest energy error at `eta` = 0.01 went from 7e-8 to 1e-6 down to 1e-8,
+for about 5 per cent more time. The limit is `ACRATIO` in `src/ac.c`.
+
 ## `&tree` - Barnes-Hut tree forces
 For large numbers of particles. Instead of summing the force from every other
 particle, distant groups of particles are replaced by a few terms describing
