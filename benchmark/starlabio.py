@@ -95,12 +95,27 @@ class Units:
         return cls(d['mass_Msun'], d['length_pc'])
 
 
-def hendos_to_dyn(icfile, dynfile):
+def system_points(m, pos, vel, systems):
+    """The systems as points: total mass, centre of mass and centre of
+    velocity of each, for systems[i] = the system number of star i."""
+    ks, inv = np.unique(systems, return_inverse=True)
+    ms = np.bincount(inv, weights=m)
+    ps = np.stack([np.bincount(inv, weights=m * pos[:, q]) for q in range(3)], 1) / ms[:, None]
+    vs = np.stack([np.bincount(inv, weights=m * vel[:, q]) for q in range(3)], 1) / ms[:, None]
+    return ms, ps, vs
+
+
+def hendos_to_dyn(icfile, dynfile, systems=None):
     """Write a HENDOS initial conditions (or snapshot) file as a Starlab dyn file.
 
     The stars keep their order: star i in the dyn file is line i of the
     HENDOS file. Returns (units, snapshot): the Units used and the HENDOS
     snapshot that was read.
+
+    The N-body length unit is G M^2 / 2|W|. With primordial binaries W is
+    dominated by their own binding, which would give absurd units; so if
+    systems (the system number of each star, in file order) is given, W is
+    that of the systems as points.
     """
     snap = read_snapshot(icfile)
     mtot = snap.m.sum()
@@ -108,7 +123,11 @@ def hendos_to_dyn(icfile, dynfile):
     cov = (snap.m[:, None] * snap.vel).sum(0) / mtot
     pos = snap.pos - com
     vel = snap.vel - cov
-    w = potential_energy(snap.m, pos, G_PHYS)
+    if systems is None:
+        w = potential_energy(snap.m, pos, G_PHYS)
+    else:
+        ms, ps, _ = system_points(snap.m, pos, vel, np.asarray(systems))
+        w = potential_energy(ms, ps, G_PHYS)
     units = Units(mtot, G_PHYS * mtot ** 2 / (2.0 * abs(w)))
     m = snap.m / units.mass
     pos = pos / units.length

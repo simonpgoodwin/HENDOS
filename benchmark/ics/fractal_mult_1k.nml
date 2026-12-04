@@ -1,0 +1,23 @@
+! HENDOS benchmark initial conditions: cool box fractal (D = 1.6, Q = 0.3), 570 SYSTEMS,
+! radius 1 pc, masses 0.1-50 Msun - each system is then made a single star, a binary or a
+! triple by addmultiples.py (about 1000 stars). The test of what we want HENDOS for:
+! the collapse and virialisation of a cool fractal with primordial binaries and triples.
+! made by run_benchmarks.sh with   ./makeics ../benchmark/ics/fractal_mult_1k.nml
+! (the script changes seed and outfile for each seed it runs)
+&ics
+  outfile = 'data/bench_fractal_mult_1k_sys.dat'
+  n       = 570
+  seed    = 12345
+  distribution = 'fractal'
+  radius  = 1.0
+  qvir    = 0.3
+/
+&fractal
+  fdim = 1.6
+  velocities = 'standard'
+/
+&masses
+  imf = 'maschberger'
+  mlo = 0.1
+  mup = 50.0
+/

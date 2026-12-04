@@ -7,6 +7,11 @@
 #   ./run_benchmarks.sh quick      one small test, to try things out (minutes)
 #   ./run_benchmarks.sh big        the standard set plus 16,000 stars (many hours)
 #   ./run_benchmarks.sh check      only build, make the stars and run the check
+#   ./run_benchmarks.sh multiples  cool fractals with primordial binaries and
+#                                  triples, an ensemble of 20 (see README.md;
+#                                  a few days on one core). Each member is
+#                                  finished before the next is started, so
+#                                  stopping it part way leaves a smaller ensemble
 #
 # What it does:
 #   1. builds hermite and makeics (make in ../run)
@@ -37,6 +42,11 @@
 #   fractal_cool_1k    5   direct neighbours nofew nobin   binaries and multiples forming
 #   plummer_eq_4k      4   direct neighbours        where the neighbour scheme pays
 #   plummer_eq_16k     1   direct neighbours tree   (big only) large N, and the tree
+#   fractal_mult_1k    5   direct                   (multiples) primordial binaries and
+#                                                   triples in a collapsing cool fractal
+# A test whose name contains "mult" is made in two steps: makeics makes the
+# systems, then addmultiples.py makes binaries and triples of them.
+# Anything after a | on a test's line is passed on to bench_kira.py.
 # Each runs to a few crossing times; the energy errors are measured in the
 # same way for both codes from the snapshots (see README.md).
 # =====================================================================
@@ -45,11 +55,15 @@ cd "$(dirname "$0")"
 BENCH=$(pwd)
 RUN=$(cd ../run && pwd)
 KIRA=${KIRA:-kira}
-SEEDS=${SEEDS:-"1 2 3"}
+SET=${1:-standard}
+if [ "$SET" = multiples ]; then
+    SEEDS=${SEEDS:-"$(seq -s ' ' 1 20)"}
+else
+    SEEDS=${SEEDS:-"1 2 3"}
+fi
 THREADS=${THREADS:-1}
 MAKE=${MAKE:-1}
 FORCE=${FORCE:-0}
-SET=${1:-standard}
 
 # >>> CHANGE HERE: the tests - name, tend (Myr), HENDOS modes
 QUICK=(  "plummer_eq_1k   2  direct neighbours" )
@@ -58,13 +72,19 @@ STANDARD=( "plummer_eq_1k  10  direct neighbours"
            "fractal_cool_1k 5  direct neighbours nofew nobin"
            "plummer_eq_4k   4  direct neighbours" )
 BIG=(      "plummer_eq_16k  1  direct neighbours tree" )
+# multiples: pass 1 is the ensemble (one run of each code per member, every
+# member); pass 2, only once pass 1 is finished, the same members at smaller
+# eta, to check convergence. A name:tag runs the test 'name' into results/name_s<seed>_tag.
+MULT=(     "fractal_mult_1k        5  direct | --eta-hendos 0.02 --eta-kira 0.1 --nout 40"
+           "fractal_mult_1k:tight  5  direct | --eta-hendos 0.01 --eta-kira 0.05 --nout 40" )
 
 case "$SET" in
     quick)    TESTS=("${QUICK[@]}") ;;
     standard) TESTS=("${STANDARD[@]}") ;;
     big)      TESTS=("${STANDARD[@]}" "${BIG[@]}") ;;
     check)    TESTS=("${QUICK[@]}") ;;
-    *) echo "usage: $0 [quick|standard|big|check]"; exit 1 ;;
+    multiples) TESTS=("${MULT[@]}") ;;
+    *) echo "usage: $0 [quick|standard|big|check|multiples]"; exit 1 ;;
 esac
 
 echo "=============================================================================="
@@ -93,14 +113,22 @@ mkdir -p "$RUN/data" "$BENCH/results"
 icname() { echo "data/bench_$1_s$2.dat"; }
 FAILED=()
 for t in "${TESTS[@]}"; do
-    read -r name tend modes <<< "$t"
+    read -r name tend modes <<< "${t%%|*}"
+    name=${name%%:*}
     for seed in $SEEDS; do
         ic=$(icname "$name" "$seed")
         [ -f "$RUN/$ic" ] && continue
-        sed -e "s|^\( *seed *=\).*|\1 $seed|" -e "s|^\( *outfile *=\).*|\1 '$ic'|" \
+        mk=$ic
+        [[ $name == *mult* ]] && mk=${ic%.dat}_sys.dat         # makeics makes the systems
+        sed -e "s|^\( *seed *=\).*|\1 $seed|" -e "s|^\( *outfile *=\).*|\1 '$mk'|" \
             "$BENCH/ics/$name.nml" > "$BENCH/results/ics_${name}_s$seed.nml"
-        if ! (cd "$RUN" && ./makeics "$BENCH/results/ics_${name}_s$seed.nml" \
-                > "$BENCH/results/ics_${name}_s$seed.log" 2>&1) || [ ! -f "$RUN/$ic" ]; then
+        if (cd "$RUN" && ./makeics "$BENCH/results/ics_${name}_s$seed.nml" \
+                > "$BENCH/results/ics_${name}_s$seed.log" 2>&1) && [ -f "$RUN/$mk" ] \
+                && [[ $name == *mult* ]]; then
+            (cd "$RUN" && python3 "$BENCH/addmultiples.py" "$mk" "$ic" --seed "$seed" \
+                >> "$BENCH/results/ics_${name}_s$seed.log" 2>&1) || rm -f "$RUN/$ic"
+        fi
+        if [ ! -f "$RUN/$ic" ]; then
             # (a fractal can fail for some seeds - see FRACTAL_README.md)
             echo "  ** could not make $ic - see results/ics_${name}_s$seed.log; test skipped"
             FAILED+=("${name}_s$seed")
@@ -111,12 +139,15 @@ for t in "${TESTS[@]}"; do
 done
 
 # ---- 3. the check
-read -r name tend modes <<< "${TESTS[0]}"
+read -r name tend modes <<< "${TESTS[0]%%|*}"
+name=${name%%:*}
+extra=""
+[[ ${TESTS[0]} == *"|"* ]] && extra=${TESTS[0]#*|}
 seed=${SEEDS%% *}
 echo
 echo "checking kira and HENDOS on $(icname "$name" "$seed") ..."
 (cd "$RUN" && python3 "$BENCH/bench_kira.py" "$(icname "$name" "$seed")" --tend "$tend" \
-    --kira "$KIRA" --threads "$THREADS" --out "$BENCH/results/check" --check)
+    --kira "$KIRA" --threads "$THREADS" --out "$BENCH/results/check" --check $extra)
 ok=$?
 if [ $ok != 0 ] && [ "$FORCE" != 1 ]; then
     echo "The check failed: stopping. Look at the logs in benchmark/results/check"
@@ -126,29 +157,43 @@ fi
 [ "$SET" = check ] && exit $ok
 
 # ---- 4. the benchmarks
+write_summary() {
+    summary="$BENCH/results/summary.txt"
+    {
+        echo "HENDOS against kira - '$SET' set, seeds $SEEDS, HENDOS on $THREADS thread(s)"
+        echo "kira: $(command -v "$KIRA" || echo "$KIRA")    date: $(date '+%Y-%m-%d %H:%M')"
+        for d in "$BENCH"/results/*_s*/; do
+            [ -f "$d/results.txt" ] && { echo; cat "$d/results.txt"; }
+        done
+    } > "$summary"
+}
 for t in "${TESTS[@]}"; do
-    read -r name tend modes <<< "$t"
+    read -r name tend modes <<< "${t%%|*}"
+    tag=""
+    [[ $name == *:* ]] && tag=_${name#*:}
+    name=${name%%:*}
+    extra=""
+    [[ $t == *"|"* ]] && extra=${t#*|}
     for seed in $SEEDS; do
         [[ " ${FAILED[*]-} " == *" ${name}_s$seed "* ]] && continue
-        out="$BENCH/results/${name}_s$seed"
+        out="$BENCH/results/${name}_s$seed$tag"
+        # multiples: a member already finished (results.json there) is not run
+        # again, so the script can be stopped and started again where it left off
+        if [ "$SET" = multiples ] && [ -f "$out/results.json" ]; then
+            echo "  ${name}_s$seed$tag finished already"; continue
+        fi
         echo
         echo "------------------------------------------------------------------------------"
         echo "  $name, seed $seed, to $tend Myr, HENDOS modes: $modes"
         echo "------------------------------------------------------------------------------"
         (cd "$RUN" && python3 "$BENCH/bench_kira.py" "$(icname "$name" "$seed")" \
-            --tend "$tend" --modes $modes --kira "$KIRA" --threads "$THREADS" --out "$out")
+            --tend "$tend" --modes $modes --kira "$KIRA" --threads "$THREADS" --out "$out" $extra)
+        write_summary                       # after every member, so it is always up to date
     done
 done
 
 # ---- summary: every table in one file
-summary="$BENCH/results/summary.txt"
-{
-    echo "HENDOS against kira - '$SET' set, seeds $SEEDS, HENDOS on $THREADS thread(s)"
-    echo "kira: $(command -v "$KIRA" || echo "$KIRA")    date: $(date '+%Y-%m-%d %H:%M')"
-    for d in "$BENCH"/results/*_s*/; do
-        [ -f "$d/results.txt" ] && { echo; cat "$d/results.txt"; }
-    done
-} > "$summary"
+write_summary
 echo
 echo "Done. All the tables are in benchmark/results/summary.txt, and each test's"
 echo "plots (bench_time_error.png, bench_halfmass.png) are in its own directory there."

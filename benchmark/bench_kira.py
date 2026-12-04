@@ -67,7 +67,7 @@ sys.path.insert(0, HERE)
 import hendosanalysis as ha                                   # noqa: E402
 from hendosio import Run                                      # noqa: E402
 from starlabio import (G_PHYS, Units, hendos_to_dyn, kinetic_energy,   # noqa: E402
-                       potential_energy, read_dyn)
+                       potential_energy, read_dyn, system_points)
 
 # ----------------------------------------------------------------------
 # HOW THE CODES ARE RUN - check these against your installation
@@ -235,7 +235,27 @@ def run_hendos(out, icfile, hermite, tend, dt, eta, threads, mode):
     return result, snaps
 
 
-def finish(result, snaps, e0, tend, n0):
+def read_systems(icfile, ids):
+    """The system number of each star of an initial conditions file with
+    multiples (the file <icfile>.systems written by addmultiples.py), in
+    the order of ids; None if there is no such file."""
+    path = icfile + '.systems'
+    if not os.path.exists(path):
+        return None
+    d = np.loadtxt(path, dtype=int, comments='#', ndmin=2)
+    sysof = dict(zip(d[:, 0], d[:, 1]))
+    return np.array([sysof[int(i)] for i in ids])
+
+
+def cluster_energy(m, pos, vel, systems):
+    """The cluster's own energy: the systems as points (their c.o.m. motions
+    and mutual potential), without the binding of the multiples."""
+    ms, ps, vs = system_points(m, pos, vel, systems)
+    vs = vs - (ms[:, None] * vs).sum(0) / ms.sum()
+    return kinetic_energy(ms, vs) + potential_energy(ms, ps, G_PHYS)
+
+
+def finish(result, snaps, e0, tend, n0, ecl0=None):
     """Add the energy errors and end time to a result, from the snapshots.
 
     energy_error_end  |E - E0| / |E0| at the last snapshot
@@ -248,7 +268,15 @@ def finish(result, snaps, e0, tend, n0):
     if not snaps:
         result['ok'] = False
         return
-    errs = [abs(total_energy(s.m, s.pos, s.vel, G_PHYS) - e0) / abs(e0) for s in snaps]
+    de = [abs(total_energy(s.m, s.pos, s.vel, G_PHYS) - e0) for s in snaps]
+    errs = [d / abs(e0) for d in de]
+    if ecl0 is not None:
+        # with primordial multiples E is dominated by their binding, so the
+        # error relative to the cluster's own energy is the fair measure
+        result['energy_error_total'] = max(errs)
+        result['energy_error_total_end'] = errs[-1]
+        errs = [d / abs(ecl0) for d in de]
+        result['energy_measure'] = 'cluster'
     last = snaps[-1]
     result['energy_error_end'] = errs[-1]
     result['energy_error'] = max(errs)
@@ -430,10 +458,20 @@ def main():
     os.makedirs(out, exist_ok=True)
     dt = a.tend / a.nout
 
-    units, ic = hendos_to_dyn(a.icfile, os.path.join(out, 'ic.dyn'))
+    from hendosio import read_snapshot
+    ic0 = read_snapshot(a.icfile)
+    systems = read_systems(a.icfile, ic0.id)
+    units, ic = hendos_to_dyn(a.icfile, os.path.join(out, 'ic.dyn'), systems=systems)
     units.save(os.path.join(out, 'ic.dyn.units.json'))
     com_v = (ic.m[:, None] * ic.vel).sum(0) / ic.m.sum()
     e0 = total_energy(ic.m, ic.pos, ic.vel - com_v, G_PHYS)
+    ecl0 = None
+    if systems is not None:
+        ecl0 = cluster_energy(ic.m, ic.pos, ic.vel, systems)
+        print('%d systems (file %s.systems): energy errors are given relative to the '
+              "cluster's own energy, %.4g Msun (km/s)^2 (the total, with the binding of the "
+              'multiples, is %.4g)' % (len(np.unique(systems)), os.path.basename(a.icfile),
+                                       ecl0, e0))
     print('%d stars, %.1f Msun, virial radius %.4f pc' % (ic.n, units.mass, units.length))
     print('one N-body time unit = %.5f Myr, so tend = %.3f N-body units'
           % (units.time, a.tend / units.time))
@@ -455,7 +493,7 @@ def main():
         else:
             result, snaps = run_hendos(out, a.icfile, a.hermite, a.tend, dt, eta, a.threads,
                                        series)
-        finish(result, snaps, e0, a.tend, int(ic.n))
+        finish(result, snaps, e0, a.tend, int(ic.n), ecl0)
         results.append(result)
         if result['ok']:
             print('   %.2f s, largest energy error %.2e' % (result['wall_s'],
@@ -467,6 +505,8 @@ def main():
     title = '%s   N = %d   to %g Myr' % (os.path.basename(a.icfile), ic.n, a.tend)
     with open(os.path.join(out, 'results.json'), 'w') as f:
         json.dump(dict(icfile=a.icfile, n=int(ic.n), tend_Myr=a.tend, results=results), f, indent=1)
+    if ecl0 is not None:
+        title += '   (dE relative to the cluster\'s own energy; see notes for |dE/E| of the total)'
     lines = [title, '',
              '%-19s %7s %10s %13s %13s %10s  %s' % ('run', 'eta', 'wall (s)', 'max |dE/E|',
                                                     'end |dE/E|', 'end (Myr)', 'notes')]
@@ -478,6 +518,8 @@ def main():
                 notes.append('DID NOT REACH tend')
             if r.get('n_changed'):
                 notes.append('NUMBER OF STARS CHANGED to %d' % r['n_end'])
+            if 'energy_error_total' in r:
+                notes.append('total max |dE/E| %.1e' % r['energy_error_total'])
             if r['code'] == 'HENDOS':
                 notes.append('%d thread(s)' % r['threads'])
                 if r.get('etap'):

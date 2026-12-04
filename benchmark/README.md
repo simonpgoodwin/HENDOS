@@ -27,6 +27,8 @@ cd HENDOS/benchmark
 ./run_benchmarks.sh              the standard set (an hour or so)
 ./run_benchmarks.sh big          the standard set and 16,000 stars (many hours)
 KIRA=/path/to/kira SEEDS="1 2 3" ./run_benchmarks.sh
+./run_benchmarks.sh multiples    cool fractals with primordial binaries and triples,
+                                 an ensemble of 20 (days on one core - see below)
 ```
 The script builds `hermite` and `makeics`, makes the initial conditions of
 every test, runs the check described below, and stops there if the check
@@ -199,6 +201,58 @@ In the output directory:
   makes thousands of regularised groups in a few Myr (each close encounter
   is one, briefly), which is as it should be.
 
+## The multiples test: what we want HENDOS for
+```
+cd HENDOS/benchmark
+KIRA=/path/to/kira nohup ./run_benchmarks.sh multiples > multiples.log 2>&1 &
+```
+The collapse and virialisation of a cool fractal with primordial binaries
+and triples, compared with kira over an ensemble. Each member:
+
+- `makeics` makes 570 systems in a box fractal (D = 1.6, R = 1 pc, Q = 0.3,
+  masses 0.1-50 Msun; `ics/fractal_mult_1k.nml`), and `addmultiples.py` makes
+  45 per cent of them binaries and 15 per cent triples - about 1000 stars -
+  with line-by-line ports of the user's `makesimbinary` and `maketriple`
+  (the distributions are at the top of `addmultiples.py`), then scales the
+  systems' velocities to Q = 0.3 with the companions' mass included. It also
+  writes `<ic>.systems` (the system and place of every star) and `<ic>.orbits`
+  (the elements drawn).
+- HENDOS (direct) and kira run it to 5 Myr, with 40 snapshots each.
+
+It runs in two passes, so that whatever has finished when it is stopped is
+useful:
+
+1. the ensemble: every member (seeds 1-20) with one run of each code, HENDOS
+   at `eta` = 0.02 and kira at 0.1, into `results/fractal_mult_1k_s<seed>/`;
+2. once pass 1 is finished, the same members with HENDOS at 0.01 and kira at
+   0.05, to check that the answers have converged, into
+   `results/fractal_mult_1k_s<seed>_tight/`.
+
+Each member is finished before the next is started, and `results/summary.txt`
+is rewritten after each. A member already finished (it has `results.json`) is
+not run again, so the script can be stopped and started again and carries on
+where it was. Change the number of members with `SEEDS="1 2 3 ..."`.
+
+Cost: HENDOS took about 22 minutes per Myr at `eta` = 0.02 on one core for a
+cluster like this through the collapse, so about 2 hours per member; kira's
+cost with primordial multiples has not been measured.
+
+Energy errors. With primordial multiples the total energy is dominated by
+the multiples' own binding (50 times the cluster's own energy in a test
+cluster), so a relative error of the total flatters both codes. When the
+`.systems` file is there `bench_kira.py` gives errors relative to the
+**cluster's own energy** - the systems as points: their centre-of-mass
+motions and mutual potential - with that of the total in the notes. The
+`.systems` file is also used for kira's units: the N-body length unit
+G M^2 / 2|W| is taken from the systems, as from the stars it would be set by
+the binaries (0.008 pc instead of 0.5 pc).
+
+The comparison of the two ensembles - structure, mass segregation, the
+multiples, escapers and energy through the collapse - is done afterwards from
+the snapshots, which are all kept (kira's in `kira_eta*.dyn`, HENDOS's in
+`hendos_direct_eta*/data/`); bring them back with the `.systems` and
+`.orbits` files of the initial conditions (`run/data/bench_fractal_mult_1k_s*`).
+
 ## A fair set of tests
 - An equal-mass Plummer sphere (`imf = 'equal'`) at N = 1000, 4000 and 16000
   with `--modes direct neighbours`: no binaries to speak of, so this compares
@@ -208,9 +262,9 @@ In the output directory:
   binaries and multiples quickly, with `--modes direct nofew nobin`: this
   tests how each code copes with them, and shows what the binary treatment
   and regularisation in HENDOS are worth.
-- When the initial conditions generator can make primordial binaries and
-  triples, repeat the Plummer test with them: that is the case the
-  regularised groups and frozen triples were written for.
+- A cool fractal with primordial binaries and triples (`multiples`, above):
+  the case the regularised groups and frozen triples were written for, and
+  what HENDOS is for.
 - For HENDOS also try `--threads` equal to your number of cores, and
   `--modes tree` at large N, noting that neither is like for like with serial
   kira.
