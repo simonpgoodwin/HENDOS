@@ -266,6 +266,271 @@ def multiple_systems(snap):
             'higher-order': len(nh), 'bound higher-order': sum(s['bound'] for s in nh)}
 
 
+# ----------------------------------------------------------------------
+# where a special subset sits in a ranked list (rankstat)
+# ----------------------------------------------------------------------
+def local_density(pos, nnb=10, proj=2):
+    """Local density of each star from the distance r_n to its nnb-th
+    nearest neighbour (Casertano & Hut 1985; Maschberger & Clark 2011):
+
+        proj = 0, 1 or 2   surface density seen along x, y or z (2 = the
+                           x-y plane), Sigma = (nnb - 1) / (pi r_n^2), stars/pc^2
+        proj = None        volume density in 3D, (nnb - 1) / (4/3 pi r_n^3), stars/pc^3
+
+    Needs scipy. Positions in pc.
+    """
+    from scipy.spatial import cKDTree
+    p = np.asarray(pos, dtype=float)
+    if proj is not None:
+        p = np.delete(p, proj, axis=1)
+    d, _ = cKDTree(p).query(p, k=nnb + 1)      # k = nnb + 1: the star itself is first
+    rn = d[:, nnb]
+    with np.errstate(divide='ignore'):
+        if proj is None:
+            return (nnb - 1) / (4.0 / 3.0 * np.pi * rn ** 3)
+        return (nnb - 1) / (np.pi * rn ** 2)
+
+
+# The routines below are a port of rankstat.f90 (Goodwin): is a "special"
+# subset placed at random in a ranked list, or does it sit high or low?
+# It is the Wilcoxon rank-sum / Mann-Whitney U test:
+#   AUC = U / (n m)  (n special, m = N - n others) = the chance that a
+#                    random special object ranks above a random other one
+#   r   = 2 AUC - 1  rank-biserial correlation in [-1, 1]: 0 if random,
+#                    +1 if every special object is at the TOP (highest
+#                    values), -1 if at the bottom
+# with the tie-corrected normal approximation (z, two-sided p, sig_r = the
+# 1-sigma width of r if the subset were random), a Monte Carlo permutation
+# p, a bootstrap 16-84 per cent range on r (an uncertainty on r, which the
+# null width is not), a global test over a curve of n (look-elsewhere),
+# and R_old, the old area statistic (1 if random), for old plots only.
+# Random numbers are numpy's, not gfortran's, so the Monte Carlo numbers
+# agree with the Fortran statistically, not digit for digit.
+
+def midranks(x):
+    """Ranks 1..N (lowest value = 1); tied values share the mean of their
+    ranks. Returns (ranks, tiesum), tiesum = sum over tie groups of t^3 - t."""
+    x = np.asarray(x, dtype=float)
+    order = np.argsort(x, kind='stable')
+    xs = x[order]
+    rk = np.empty(len(x))
+    tiesum = 0.0
+    i, n = 0, len(x)
+    while i < n:
+        j = i
+        while j < n - 1 and xs[j + 1] == xs[i]:
+            j += 1
+        rk[order[i:j + 1]] = 0.5 * ((i + 1) + (j + 1))
+        t = j - i + 1
+        if t > 1:
+            tiesum += float(t) ** 3 - t
+        i = j + 1
+    return rk, tiesum
+
+
+def rank_test(rk, tiesum, special):
+    """The test, given ranks (from midranks) and a boolean array marking
+    the special objects. Returns a dictionary: nobj, nspec, w (rank sum of
+    the special subset), u, auc, r, sig_r, z, p (two-sided, normal
+    approximation) and r_old."""
+    rk = np.asarray(rk, dtype=float)
+    special = np.asarray(special, bool)
+    n = len(rk)
+    res = dict(nobj=n, nspec=int(special.sum()), w=0.0, u=0.0, auc=0.5, r=0.0,
+               sig_r=0.0, z=0.0, p=1.0, r_old=1.0)
+    if res['nspec'] in (0, n):
+        return res                              # nothing to test
+    from math import erfc, sqrt
+    ns, ms, nn = float(res['nspec']), float(n - res['nspec']), float(n)
+    res['w'] = w = rk[special].sum()
+    res['u'] = u = w - ns * (ns + 1.0) / 2.0
+    res['auc'] = u / (ns * ms)
+    res['r'] = 2.0 * res['auc'] - 1.0
+    varu = ns * ms / 12.0 * ((nn + 1.0) - tiesum / (nn * (nn - 1.0)))
+    if varu > 0.0:
+        res['sig_r'] = 2.0 * sqrt(varu) / (ns * ms)
+        res['z'] = (u - ns * ms / 2.0) / sqrt(varu)
+        res['p'] = erfc(abs(res['z']) / sqrt(2.0))
+    # old area statistic: area under the step CDF = 1 - <rank/N>,
+    # expected (N-1)/(2N) for a random subset
+    xbar = w / (ns * nn)
+    res['r_old'] = ((nn - 1.0) / (2.0 * nn)) / (1.0 - xbar) if xbar < 1.0 else np.inf
+    return res
+
+
+def perm_pvalue(rk, nspec, u_obs, nperm=10000, rng=None):
+    """Two-sided Monte Carlo permutation p: the fraction of random subsets
+    of size nspec with |U - E[U]| at least as large as observed, counted
+    as (nexc + 1) / (nperm + 1)."""
+    rng = np.random.default_rng(1) if rng is None else rng
+    rk = np.asarray(rk, dtype=float)
+    n = len(rk)
+    eu = nspec * (n - nspec) / 2.0
+    dobs = abs(u_obs - eu) - 1e-9
+    nexc = 0
+    for k0 in range(0, nperm, 1000):            # in batches, to save memory
+        kk = min(1000, nperm - k0)
+        pick = np.argsort(rng.random((kk, n)), axis=1)[:, :nspec]
+        u = rk[pick].sum(1) - nspec * (nspec + 1) / 2.0
+        nexc += int(np.sum(np.abs(u - eu) >= dobs))
+    return (nexc + 1.0) / (nperm + 1.0)
+
+
+def top_n_flags(tested, nspec, tidx=None):
+    """Flag the nspec objects with the largest tested values. Returns
+    (special, boundary_tie): boundary_tie is True if the n-th object is
+    ambiguous because of a tie in tested."""
+    tested = np.asarray(tested, dtype=float)
+    n = len(tested)
+    if tidx is None:
+        tidx = np.argsort(tested, kind='stable')
+    special = np.zeros(n, bool)
+    special[tidx[n - nspec:]] = True
+    tie = bool(nspec < n and tested[tidx[n - nspec - 1]] == tested[tidx[n - nspec]])
+    return special, tie
+
+
+def rankstat(ranked, tested, flag=False, nlist=None, nperm=10000, nboot=1000,
+             nglob=10000, seed=104729):
+    """rankstat.f90 as a function.
+
+    ranked   the variable the list is ranked by (e.g. Sigma, distance)
+    tested   curve mode (flag=False): the n largest values of tested
+             (e.g. mass) are the special subset, for each n in nlist
+             (default 10, 15, ... up to N/3, as the Fortran);
+             flag mode (flag=True): tested is a 0/1 flag (1 = special)
+
+    Returns a dictionary:
+      rows        one dictionary per n: n, r, sig_r, r16, r84 (bootstrap),
+                  z, p_norm, p_perm, r_old (and auc, u)
+      global_zmax, global_p   curve mode with more than one n: the largest
+                  |z| over the curve, and the chance of one as large if the
+                  ranks were random (the look-elsewhere correction)
+      ties_ranked True if the ranked variable had ties (mid-ranks used)
+      tie_warning True if a tie in tested made the n-th object ambiguous
+    nboot = 0 for no bootstrap (r16 = r84 = r), nperm = 0 for no
+    permutation p, nglob = 0 for no global test (faster, e.g. for every
+    snapshot of a run).
+    """
+    ranked = np.asarray(ranked, dtype=float)
+    tested = np.asarray(tested, dtype=float)
+    nobj = len(ranked)
+    if nobj < 3:
+        raise ValueError('need at least 3 objects')
+    rng = np.random.default_rng(seed)
+    rk, tiesum = midranks(ranked)
+    if flag:
+        nlist = [int((tested > 0.5).sum())]
+    else:
+        if nlist is None:
+            nmax = min(nobj // 3, nobj - 1)
+            if nmax < 10:
+                raise ValueError('no valid n (data set too small?)')
+            nlist = list(range(10, nmax + 1, 5))
+        nlist = [int(k) for k in nlist if 1 <= k <= nobj - 1]
+        if not nlist:
+            raise ValueError('no valid n')
+    nn = len(nlist)
+
+    # bootstrap: resample objects with replacement, recompute r for every n
+    rboot = np.zeros((max(nboot, 1), nn))
+    for ib in range(nboot):
+        bsel = np.minimum((rng.random(nobj) * nobj).astype(int), nobj - 1)
+        brk, btiesum = midranks(ranked[bsel])
+        btest = tested[bsel]
+        if flag:
+            rboot[ib, 0] = rank_test(brk, btiesum, btest > 0.5)['r']
+        else:
+            btidx = np.argsort(btest, kind='stable')
+            for k, ns in enumerate(nlist):
+                sp, _ = top_n_flags(btest, ns, btidx)
+                rboot[ib, k] = rank_test(brk, btiesum, sp)['r']
+
+    # the actual tests
+    tidx = np.argsort(tested, kind='stable')
+    rows, anytie = [], False
+    for k, ns in enumerate(nlist):
+        if flag:
+            special, btie = tested > 0.5, False
+        else:
+            special, btie = top_n_flags(tested, ns, tidx)
+            anytie = anytie or btie
+        res = rank_test(rk, tiesum, special)
+        if res['nspec'] in (0, nobj):
+            raise ValueError('special subset empty or everything')
+        pperm = perm_pvalue(rk, res['nspec'], res['u'], nperm, rng) if nperm > 0 else np.nan
+        if nboot > 0:
+            # the Fortran's percentile: linear interpolation, h = q (n-1) + 1
+            r16, r84 = np.percentile(rboot[:, k], [16, 84])
+        else:
+            r16 = r84 = res['r']
+        rows.append(dict(n=res['nspec'], r=res['r'], sig_r=res['sig_r'], r16=r16, r84=r84,
+                         z=res['z'], p_norm=res['p'], p_perm=pperm, r_old=res['r_old'],
+                         auc=res['auc'], u=res['u']))
+    out = dict(rows=rows, ties_ranked=tiesum > 0, tie_warning=anytie,
+               global_zmax=np.nan, global_p=np.nan)
+
+    # global test over the whole curve: shuffle the ranks across objects,
+    # keep the (nested) subsets, and ask how often the largest |z| over
+    # all n is at least the observed one
+    if not flag and nn > 1 and nglob > 0:
+        zobs = max(abs(r['z']) for r in rows)
+        order = tidx[::-1]                     # objects in decreasing tested
+        nl = np.array(nlist, float)
+        ms = nobj - nl
+        su = np.sqrt(nl * ms / 12.0 * ((nobj + 1.0) - tiesum / (nobj * (nobj - 1.0))))
+        nexc = 0
+        for k0 in range(0, nglob, 500):
+            kk = min(500, nglob - k0)
+            prk = rk[np.argsort(rng.random((kk, nobj)), axis=1)]   # shuffled ranks
+            cum = np.cumsum(prk[:, order], axis=1)[:, np.array(nlist) - 1]
+            z = (cum - nl * (nl + 1.0) / 2.0 - nl * ms / 2.0) / su
+            nexc += int(np.sum(np.abs(z).max(1) >= zobs - 1e-9))
+        out['global_zmax'] = zobs
+        out['global_p'] = (nexc + 1.0) / (nglob + 1.0)
+    return out
+
+
+def rankstat_table(out):
+    """rankstat's screen table, as text."""
+    lines = ['     n        r     sig_r      r_16      r_84        z    p_norm    p_perm     R_old']
+    for r in out['rows']:
+        lines.append('%6d%10.4f%10.4f%10.4f%10.4f%9.3f%10.2e%10.2e%10.2e'
+                     % (r['n'], r['r'], r['sig_r'], r['r16'], r['r84'], r['z'],
+                        r['p_norm'], r['p_perm'], r['r_old']))
+    if out['ties_ranked']:
+        lines.append(' note: ties in ranked variable - mid-ranks used')
+    if out['tie_warning']:
+        lines.append(' warning: tie in tested variable at the n-th object for some n')
+    if np.isfinite(out['global_p']):
+        lines.append(' global test: max|z| = %7.3f   p(max|z| over all n, by chance) = %10.2e'
+                     % (out['global_zmax'], out['global_p']))
+    return '\n'.join(lines)
+
+
+def rank_sigma(snap, nlist=None, nnb=10, proj=2, **kw):
+    """rankstat for a snapshot: stars ranked by local surface density
+    Sigma (nnb-th nearest neighbour, seen along axis proj; proj=None for
+    the 3D density), special = the n most massive. r > 0: the massive
+    stars are in denser places than stars chosen at random (Maschberger &
+    Clark 2011, made quantitative). Other keywords go to rankstat."""
+    sig = local_density(snap.pos, nnb=nnb, proj=proj)
+    return rankstat(sig, snap.m, nlist=nlist, **kw)
+
+
+@quantity('r_Sigma (10 most massive)',
+          'rank-biserial r of the 10 most massive stars in surface density', '')
+def r_sigma_10(snap):
+    """r of the 10 most massive stars in the list ranked by surface
+    density (x-y plane, 10th nearest neighbour), with the band a random
+    subset falls in (+-1 sig_r). 0 means no preference. Needs scipy."""
+    try:
+        r = rank_sigma(snap, nlist=[10], nperm=0, nboot=0, nglob=0)['rows'][0]
+    except Exception:
+        return None
+    return {'r': r['r'], 'random +1 sigma': r['sig_r'], 'random -1 sigma': -r['sig_r']}
+
+
 @quantity('virial ratio', 'Virial ratio', '')
 def virial_ratio(snap):
     return snap.value('virial_ratio')

@@ -15,7 +15,7 @@ functions listed here change, change this in the same edit.**
 | `maketestdata.py` | makes a few test files to try the viewer on (not a HENDOS run); with a number, a test ensemble too |
 
 Needs Python 3 with `numpy` and `matplotlib`. `scipy` is needed only for the Q
-parameter and the multiple-system finder, and `ffmpeg` only for mp4 movies (without it an animated GIF is
+parameter, the multiple-system finder and rankstat, and `ffmpeg` only for mp4 movies (without it an animated GIF is
 written). Nothing else to install: the window uses matplotlib's own buttons.
 
 ## Starting the viewer
@@ -102,6 +102,7 @@ labelled numbers), and all of them appear in the viewer's QUANTITY list.
 | furthest star | distance of the furthest star from the centre of mass |
 | Q parameter | Q of Cartwright & Whitworth (2004) in the x-y projection (needs scipy) |
 | multiple systems | potential binaries and higher-order systems found from positions (Allison & Goodwin 2011), and how many of each are bound (needs scipy) |
+| r_Sigma (10 most massive) | rank-biserial r of the 10 most massive stars in the list ranked by local surface density (rankstat; 0 = random, > 0 = in denser places), with the band a random subset falls in (needs scipy) |
 
 ### Multiple systems
 `find_systems(pos, just=False)` is the binary and multiple-system finder of
@@ -128,6 +129,48 @@ already in one system can be linked into a later one and then belongs to the
 later one; in a cool fractal with primordial multiples that happened to 5-100
 stars per snapshot, so a census from the Fortran's own `nsys` can count a few
 systems that have lost members to later ones.
+
+### Is a subset special in a ranked list? (rankstat)
+`rankstat(ranked, tested, flag=False)` is a port of `rankstat.f90`. It asks
+whether a "special" subset sits at random in a list ranked by one variable,
+or sits high or low: for example, the most massive stars in a list ranked by
+local surface density (Maschberger & Clark 2011, made quantitative), or the
+multiples in a list ranked by distance. It is the Wilcoxon rank-sum /
+Mann-Whitney U test. For each subset it gives:
+- r = 2 AUC - 1, the rank-biserial correlation: 0 if random, +1 if every
+  special object is at the top (highest values), -1 if at the bottom;
+- sig_r, the 1-sigma width of r if the subset were random, z and a
+  two-sided p (normal approximation, corrected for ties);
+- p_perm, a Monte Carlo permutation p (matters for small subsets);
+- r16 and r84, a bootstrap range on r (an uncertainty on r, which sig_r is
+  not);
+- R_old, the old area statistic (1 if random), for comparison with old
+  plots only.
+
+There are two modes:
+- **Curve mode** (`tested` = e.g. mass): the special subset is the n largest
+  values, for n = 10, 15, ... up to N/3 (or `nlist`). It also gives a global
+  test: the chance that the largest |z| anywhere on the curve is as big as
+  observed if nothing is special. Picking the most significant n is a
+  look-elsewhere problem, and the points on the curve are strongly
+  correlated, because the subsets are nested.
+- **Flag mode** (`flag=True`, `tested` = 0 or 1, where 1 = special).
+
+`local_density(pos, nnb=10, proj=2)` gives the surface density from the
+nnb-th nearest neighbour, seen along x, y or z (2 = the x-y plane; `None`
+for the 3D density). `rank_sigma(snap)` puts the two together for a
+snapshot, and `rankstat_table(out)` prints the Fortran's table.
+```python
+out = ha.rank_sigma(snap)                    # massive stars vs Sigma
+print(ha.rankstat_table(out))
+out = ha.rankstat(dist, ismultiple, flag=True)
+```
+The Monte Carlo numbers use numpy's random numbers, so they agree with the
+Fortran statistically, not digit for digit. U, z and p agree with scipy's
+Mann-Whitney test exactly. A whole curve (59 values of n, 10,000
+permutations, 1000 bootstraps) takes about 10 s for 900 stars. The quantity
+in the viewer does only n = 10 without the Monte Carlo, so that it is quick
+for every snapshot.
 
 ### Adding your own
 Write a function in `hendosanalysis.py` with `@quantity(...)` above it. It
