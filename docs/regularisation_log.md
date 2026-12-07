@@ -558,3 +558,22 @@ IMF Plummer, eta 0.01: 8e-9 to 5e-8. Cost: 5 per cent more time (30 s
 against 28 s here). Fractals (neighbours, eta 0.02): 5.3e-6 and 9.2e-6
 (were 8.3e-6 and 7.3e-6), the same level - their errors are the groups'.
 The 25 tests pass.
+
+## Addendum, 7 December: the big set (seeds 1-3; 16k seed 1 only)
+The user's run of the big set with the neighbour fix (981236a), stopped by
+accident during 16k seed 2.
+
+- **The neighbour fix holds on his machine.** Plummer 1k neighbours at eta
+  0.01: 8e-9 to 4e-8 (were 7e-8 to 1e-6, with jumps to 1e-4); 4k: 5e-9 to
+  9e-9. No jumps in any of the 27 Plummer neighbour runs.
+- **Cost at equal accuracy against kira (eta 0.05):** Plummer 1k, HENDOS
+  neighbours at 0.01, 28 s against 106 s; 4k, 380 s against 1650 s; 16k,
+  HENDOS neighbours at 0.02 gave 3.1e-9 in 47 min against kira's 6.2e-9 in
+  5.3 h. Direct summation at 16k converges to 3e-10 (eta 0.01, 4.5 h).
+- **Fractals:** as on 4 December. HENDOS 1e-6 to 2.3e-5 in every mode and at
+  every eta, kira 1e-4 to 1.4e-2 (two runs stopped early).
+- **The tree (16k):** 7e-6 to 8e-6 whatever eta, as expected from the
+  approximate forces, but it made 900-2000 regularised groups against 9-27
+  with direct summation or neighbours. Not understood yet; the tree is
+  meant for large associations, not the main use, so it is left as an
+  open item.
