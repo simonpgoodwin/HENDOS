@@ -7,6 +7,8 @@
 #   ./run_benchmarks.sh quick      one small test, to try things out (minutes)
 #   ./run_benchmarks.sh big        the standard set plus 16,000 stars (many hours)
 #   ./run_benchmarks.sh check      only build, make the stars and run the check
+#   ./run_benchmarks.sh multiples_hendos  the same with HENDOS alone (eta 0.02,
+#                                  then 0.01): a convergence ensemble
 #   ./run_benchmarks.sh multiples  cool fractals with primordial binaries and
 #                                  triples, an ensemble of 20 (see README.md;
 #                                  a few days on one core). Each member is
@@ -56,7 +58,9 @@ BENCH=$(pwd)
 RUN=$(cd ../run && pwd)
 KIRA=${KIRA:-kira}
 SET=${1:-standard}
-if [ "$SET" = multiples ]; then
+NOKIRA=0
+[ "$SET" = multiples_hendos ] && NOKIRA=1
+if [ "$SET" = multiples ] || [ "$SET" = multiples_hendos ]; then
     SEEDS=${SEEDS:-"$(seq -s ' ' 1 20)"}
 else
     SEEDS=${SEEDS:-"1 2 3"}
@@ -76,6 +80,11 @@ BIG=(      "plummer_eq_16k  1  direct neighbours tree" )
 # multiples: pass 1 is the ensemble (one run of each code per member, every
 # member); pass 2, only once pass 1 is finished, the same members at smaller
 # eta, to check convergence. A name:tag runs the test 'name' into results/name_s<seed>_tag.
+# multiples_hendos: the same members with HENDOS alone (kira cannot do this
+# problem: 4% of the cluster's energy lost in 0.125 Myr, and 50 times
+# HENDOS's time - see README.md), a convergence ensemble, eta 0.02 then 0.01
+MULTH=(    "fractal_mult_1k:hendos        5  direct | --skip-kira --eta-hendos 0.02 --nout 40"
+           "fractal_mult_1k:hendos_tight  5  direct | --skip-kira --eta-hendos 0.01 --nout 40" )
 MULT=(     "fractal_mult_1k        5  direct | --eta-hendos 0.02 --eta-kira 0.1 --nout 40"
            "fractal_mult_1k:tight  5  direct | --eta-hendos 0.01 --eta-kira 0.05 --nout 40" )
 
@@ -85,7 +94,8 @@ case "$SET" in
     big)      TESTS=("${STANDARD[@]}" "${BIG[@]}") ;;
     check)    TESTS=("${QUICK[@]}") ;;
     multiples) TESTS=("${MULT[@]}") ;;
-    *) echo "usage: $0 [quick|standard|big|check|multiples]"; exit 1 ;;
+    multiples_hendos) TESTS=("${MULTH[@]}") ;;
+    *) echo "usage: $0 [quick|standard|big|check|multiples|multiples_hendos]"; exit 1 ;;
 esac
 
 echo "=============================================================================="
@@ -104,7 +114,7 @@ fi
 for exe in hermite makeics; do
     [ -x "$RUN/$exe" ] || { echo "ERROR: no $RUN/$exe"; exit 1; }
 done
-if ! command -v "$KIRA" > /dev/null 2>&1 && [ ! -x "$KIRA" ]; then
+if [ $NOKIRA = 0 ] && ! command -v "$KIRA" > /dev/null 2>&1 && [ ! -x "$KIRA" ]; then
     echo "ERROR: cannot find kira ('$KIRA'). Put it on your path or give KIRA=/path/to/kira"
     exit 1
 fi
@@ -139,7 +149,8 @@ for t in "${TESTS[@]}"; do
     done
 done
 
-# ---- 3. the check
+# ---- 3. the check (of kira against HENDOS: not for the HENDOS-only set)
+if [ $NOKIRA = 0 ]; then
 read -r name tend modes <<< "${TESTS[0]%%|*}"
 name=${name%%:*}
 extra=""
@@ -156,6 +167,7 @@ if [ $ok != 0 ] && [ "$FORCE" != 1 ]; then
     exit 1
 fi
 [ "$SET" = check ] && exit $ok
+fi
 
 # ---- 4. the benchmarks
 write_summary() {

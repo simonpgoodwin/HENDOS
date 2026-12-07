@@ -224,8 +224,25 @@ and triples, compared with kira over an ensemble. Each member:
   (the elements drawn).
 - HENDOS (direct) and kira run it to 5 Myr, with 40 snapshots each.
 
-It runs in two passes, so that whatever has finished when it is stopped is
-useful:
+**kira cannot do this problem.** In the check on the first member (7 December)
+kira at `eta` = 0.1 lost 4 per cent of the cluster's own energy in the first
+0.125 Myr - its own energy check in its log agrees - and took 1 h 54 min
+(4.7e8 steps), where HENDOS took 2 min with an error of 8e-5. kira treats a
+binary as unperturbed only below a perturbation of 1e-7; in the knots of a
+cool fractal most primordial binaries are above that, and kira integrates them
+orbit by orbit with plain Hermite. So for now the ensemble is run with HENDOS
+alone, as a convergence test, and the comparison with another code waits for
+NBODY6 (KS and chain regularisation):
+```
+cd HENDOS/benchmark
+nohup ./run_benchmarks.sh multiples_hendos > multiples_hendos.log 2>&1 &
+```
+(tcsh: `nohup ./run_benchmarks.sh multiples_hendos >& multiples_hendos.log &`).
+Pass 1 is HENDOS at `eta` = 0.02 into `results/fractal_mult_1k_s<seed>_hendos/`,
+pass 2 at 0.01 into `..._hendos_tight/`; there is no kira and no check.
+
+With kira, `multiples` runs in two passes, so that whatever has finished when
+it is stopped is useful:
 
 1. the ensemble: every member (seeds 1-20) with one run of each code, HENDOS
    at `eta` = 0.02 and kira at 0.1, into `results/fractal_mult_1k_s<seed>/`;
