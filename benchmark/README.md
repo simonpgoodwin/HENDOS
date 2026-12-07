@@ -46,6 +46,11 @@ tests:
 | `plummer_eq_4k` | 4000 equal-mass, Plummer | 4 | direct, neighbours | where the neighbour scheme starts to pay |
 | `plummer_eq_16k` (big only) | 16,000 equal-mass, Plummer | 1 | direct, neighbours, tree | large N, and the tree |
 
+**Stopped part way?** Run the same command again. A test that has finished
+(it has `results/<test>_s<seed>/results.json`) is not run again, the initial
+conditions already made are kept, and a test that was cut off is started
+again from the beginning. `REDO=1` runs finished tests again.
+
 Each runs for a few crossing times. Single runs vary a lot (the first
 benchmarks showed a factor of ten between runs that differed only in `eta`),
 so the script runs **three seeds by default** (`SEEDS="1 2 3"`); give more for
@@ -229,9 +234,7 @@ useful:
    `results/fractal_mult_1k_s<seed>_tight/`.
 
 Each member is finished before the next is started, and `results/summary.txt`
-is rewritten after each. A member already finished (it has `results.json`) is
-not run again, so the script can be stopped and started again and carries on
-where it was. Change the number of members with `SEEDS="1 2 3 ..."`.
+is rewritten after each. Change the number of members with `SEEDS="1 2 3 ..."`.
 
 Cost: HENDOS took about 22 minutes per Myr at `eta` = 0.02 on one core for a
 cluster like this through the collapse, so about 2 hours per member; kira's

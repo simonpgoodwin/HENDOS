@@ -64,6 +64,7 @@ fi
 THREADS=${THREADS:-1}
 MAKE=${MAKE:-1}
 FORCE=${FORCE:-0}
+REDO=${REDO:-0}       # 1: run again tests that have already finished
 
 # >>> CHANGE HERE: the tests - name, tend (Myr), HENDOS modes
 QUICK=(  "plummer_eq_1k   2  direct neighbours" )
@@ -177,10 +178,10 @@ for t in "${TESTS[@]}"; do
     for seed in $SEEDS; do
         [[ " ${FAILED[*]-} " == *" ${name}_s$seed "* ]] && continue
         out="$BENCH/results/${name}_s$seed$tag"
-        # multiples: a member already finished (results.json there) is not run
-        # again, so the script can be stopped and started again where it left off
-        if [ "$SET" = multiples ] && [ -f "$out/results.json" ]; then
-            echo "  ${name}_s$seed$tag finished already"; continue
+        # a test already finished (results.json there) is not run again, so
+        # the script can be stopped and started again where it left off
+        if [ "$REDO" != 1 ] && [ -f "$out/results.json" ]; then
+            echo "  ${name}_s$seed$tag finished already (REDO=1 to run it again)"; continue
         fi
         echo
         echo "------------------------------------------------------------------------------"
