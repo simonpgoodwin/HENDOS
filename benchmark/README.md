@@ -241,6 +241,26 @@ nohup ./run_benchmarks.sh multiples_hendos > multiples_hendos.log 2>&1 &
 Pass 1 is HENDOS at `eta` = 0.02 into `results/fractal_mult_1k_s<seed>_hendos/`,
 pass 2 at 0.01 into `..._hendos_tight/`; there is no kira and no check.
 
+**PeTar** (Wang et al. 2020: tree, Hermite and slow-down algorithmic
+regularisation, SDAR) is the comparison code instead:
+```
+PETAR=~/petar/bin/petar nohup ./run_benchmarks.sh multiples_petar > multiples_petar.log 2>&1 &
+```
+(tcsh: `env PETAR=~/petar/bin/petar nohup ./run_benchmarks.sh multiples_petar >& multiples_petar.log &`).
+It runs the same members from the same files: pass 1 at PeTar's default
+accuracy (`--hermite-eta 0.1`, AR energy error 1e-8) into
+`results/fractal_mult_1k_s<seed>_petar/`, pass 2 tighter (0.05 and 1e-10) into
+`..._petar_tight/`, after a check of one output interval against HENDOS. How
+the stars are given to PeTar (`run_petar` in `bench_kira.py`): `petar.init` makes
+its input from a 7-column file (Msun, pc, km/s, with `-v kms2pcmyr`), and
+`petar -u 1` runs in Msun, pc, Myr. PeTar wants its primordial binaries as the
+first 2 n_bin stars, each pair together (`-b n_bin`): the binaries and the
+inner pairs of the triples go first and everything else after; SDAR finds the
+triples itself. `petar_to_hendos_id.txt` in each run's directory maps PeTar's
+ids back to ours, and the snapshots (`data.<i>`) are read with PeTar's own
+Python module and put back in HENDOS id order, in km/s. PeTar removes no
+escapers by default, so every star is kept, as in the other codes.
+
 With kira, `multiples` runs in two passes, so that whatever has finished when
 it is stopped is useful:
 

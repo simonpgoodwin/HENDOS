@@ -57,10 +57,12 @@ cd "$(dirname "$0")"
 BENCH=$(pwd)
 RUN=$(cd ../run && pwd)
 KIRA=${KIRA:-kira}
+PETAR=${PETAR:-petar}
 SET=${1:-standard}
-NOKIRA=0
-[ "$SET" = multiples_hendos ] && NOKIRA=1
-if [ "$SET" = multiples ] || [ "$SET" = multiples_hendos ]; then
+NOKIRA=0; DOCHECK=1
+[ "$SET" = multiples_hendos ] && { NOKIRA=1; DOCHECK=0; }
+[ "$SET" = multiples_petar ] && NOKIRA=1
+if [[ $SET == multiples* ]]; then
     SEEDS=${SEEDS:-"$(seq -s ' ' 1 20)"}
 else
     SEEDS=${SEEDS:-"1 2 3"}
@@ -85,6 +87,11 @@ BIG=(      "plummer_eq_16k  1  direct neighbours tree" )
 # HENDOS's time - see README.md), a convergence ensemble, eta 0.02 then 0.01
 MULTH=(    "fractal_mult_1k:hendos        5  direct | --skip-kira --eta-hendos 0.02 --nout 40"
            "fractal_mult_1k:hendos_tight  5  direct | --skip-kira --eta-hendos 0.01 --nout 40" )
+# multiples_petar: the same members with PeTar (PETAR=/path/to/petar), at its
+# default accuracy (--hermite-eta 0.1, AR energy error 1e-8) then tighter
+# (0.05, 1e-10), into results/fractal_mult_1k_s<seed>_petar and _petar_tight
+MULTP=(    "fractal_mult_1k:petar        5  direct | --skip-kira --skip-hendos --petar $PETAR --eta-petar 0.1 --nout 40"
+           "fractal_mult_1k:petar_tight  5  direct | --skip-kira --skip-hendos --petar $PETAR --eta-petar 0.05 --petar-ar-err 1e-10 --nout 40" )
 MULT=(     "fractal_mult_1k        5  direct | --eta-hendos 0.02 --eta-kira 0.1 --nout 40"
            "fractal_mult_1k:tight  5  direct | --eta-hendos 0.01 --eta-kira 0.05 --nout 40" )
 
@@ -95,7 +102,8 @@ case "$SET" in
     check)    TESTS=("${QUICK[@]}") ;;
     multiples) TESTS=("${MULT[@]}") ;;
     multiples_hendos) TESTS=("${MULTH[@]}") ;;
-    *) echo "usage: $0 [quick|standard|big|check|multiples|multiples_hendos]"; exit 1 ;;
+    multiples_petar) TESTS=("${MULTP[@]}") ;;
+    *) echo "usage: $0 [quick|standard|big|check|multiples|multiples_hendos|multiples_petar]"; exit 1 ;;
 esac
 
 echo "=============================================================================="
@@ -149,8 +157,13 @@ for t in "${TESTS[@]}"; do
     done
 done
 
-# ---- 3. the check (of kira against HENDOS: not for the HENDOS-only set)
-if [ $NOKIRA = 0 ]; then
+if [ "$SET" = multiples_petar ] && ! command -v "$PETAR" > /dev/null 2>&1 && [ ! -x "$PETAR" ]; then
+    echo "ERROR: cannot find PeTar ('$PETAR'). Put it on your path or give PETAR=/path/to/petar"
+    exit 1
+fi
+
+# ---- 3. the check (kira or PeTar against HENDOS; not for the HENDOS-only set)
+if [ $DOCHECK = 1 ]; then
 read -r name tend modes <<< "${TESTS[0]%%|*}"
 name=${name%%:*}
 extra=""

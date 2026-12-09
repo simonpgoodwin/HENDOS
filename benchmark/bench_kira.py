@@ -153,6 +153,16 @@ HENDOS_MODES = {
 ETAR_OVER_ETA = 0.25   # 0.5 left the neighbour runs 40x worse than direct on a smooth Plummer sphere
 ETAP_OVER_ETA = 5.0
 KIRA_STYLE = dict(label='kira', colour='#eb6834', marker='s')
+PETAR_STYLE = dict(label='PeTar', colour='#555555', marker='X')
+
+# PeTar (Wang et al. 2020): tree + Hermite + slow-down AR (SDAR) for
+# multiples. Run with -u 1 (Msun, pc, Myr, pc/Myr). Its 'eta' here is
+# --hermite-eta (PeTar's default 0.1); anything else goes in --petar-opts.
+# Primordial binaries (-b) must be the first 2 n_bin stars, each pair
+# together: the pairs of every multiple (a triple's inner pair) are put first
+# and the rest after; SDAR finds the triples itself.
+PETAR_CMD = '{petar} -u 1 -b {nbin} -t {tend!r} -o {dt!r} --hermite-eta {eta} -f data {opts} input'
+KMS_PER_PCMYR = 0.977792221  # 1 pc/Myr in km/s
 
 # header keys of the last HENDOS snapshot kept in the results (if present)
 HENDOS_KEYS = ('groups_as_one_body', 'binaries_closed', 'binaries_opened',
@@ -235,6 +245,121 @@ def run_hendos(out, icfile, hermite, tend, dt, eta, threads, mode):
     return result, snaps
 
 
+def run_petar(out, icfile, tend, dt, eta, petar='petar', opts='', threads=1):
+    """One PeTar run from a HENDOS initial conditions file. Returns results and
+    the snapshots (Msun, pc, km/s, Myr; stars in the order of the HENDOS ids)."""
+    import resource
+    import shutil
+    from hendosio import read_snapshot
+    tag = 'petar_eta%g' % eta
+    rundir = os.path.join(out, tag)
+    if os.path.isdir(rundir):
+        shutil.rmtree(rundir)                    # PeTar appends to old files otherwise
+    os.makedirs(rundir)
+    ic = read_snapshot(icfile)
+    # the pairs first: in every system of 2 or more, its places 1 and 2
+    order, nbin = [], 0
+    path = icfile + '.systems'
+    if os.path.exists(path):
+        d = np.loadtxt(path, dtype=int, comments='#', ndmin=2)
+        where = {int(i): k for k, i in enumerate(ic.id)}
+        sysof = {int(r[0]): (int(r[1]), int(r[2])) for r in d}
+        members = {}
+        for i in ic.id:
+            sy, place = sysof[int(i)]
+            members.setdefault(sy, {})[place] = where[int(i)]
+        for sy in sorted(members):
+            if 1 in members[sy] and 2 in members[sy]:
+                order += [members[sy][1], members[sy][2]]
+                nbin += 1
+        rest = sorted(set(range(ic.n)) - set(order))
+        order += rest
+    else:
+        order = list(range(ic.n))
+    order = np.array(order)
+    with open(os.path.join(rundir, 'ic.txt'), 'w') as f:
+        for k in order:
+            f.write('%.16e %.16e %.16e %.16e %.16e %.16e %.16e\n'
+                    % (ic.m[k], *ic.pos[k], *ic.vel[k]))
+    # PeTar's id (line number) -> HENDOS id
+    np.savetxt(os.path.join(rundir, 'petar_to_hendos_id.txt'),
+               np.c_[np.arange(1, ic.n + 1), ic.id[order]], fmt='%d',
+               header='petar_id hendos_id')
+    exe = shutil.which(petar) or petar
+    init = os.path.join(os.path.dirname(os.path.abspath(exe)), 'petar.init')
+    if not os.path.exists(init):
+        init = shutil.which('petar.init') or 'petar.init'
+    with open(os.path.join(rundir, 'init.log'), 'w') as flog:
+        _, code = run_timed('%s -f input -v kms2pcmyr ic.txt' % init, cwd=rundir,
+                            stdout=flog, stderr=subprocess.STDOUT)
+    command = PETAR_CMD.format(petar=exe, nbin=nbin, tend=tend, dt=dt, eta=eta, opts=opts)
+    result = dict(code='PeTar', series='petar', eta=eta, wall_s=0.0, ok=False,
+                  command=command, threads=threads, n_primordial_binaries=nbin)
+    if code != 0:
+        return result, []
+    env = dict(os.environ, OMP_NUM_THREADS=str(threads), OMP_STACKSIZE='128M')
+
+    def unlimit():
+        try:
+            resource.setrlimit(resource.RLIMIT_STACK,
+                               (resource.RLIM_INFINITY, resource.RLIM_INFINITY))
+        except (ValueError, OSError):
+            pass
+    t0 = time.perf_counter()
+    with open(os.path.join(rundir, 'petar.log'), 'w') as flog:
+        code = subprocess.run(shlex.split(command), cwd=rundir, stdout=flog,
+                              stderr=subprocess.STDOUT, env=env, preexec_fn=unlimit).returncode
+    result['wall_s'] = time.perf_counter() - t0
+    result['ok'] = (code == 0)
+    snaps = read_petar_snapshots(rundir, exe, ic.id[order]) if code == 0 else []
+    return result, snaps
+
+
+def read_petar_snapshots(rundir, exe, hendos_id):
+    """PeTar's ASCII snapshots data.<i> in rundir, as snapshots in Msun, pc,
+    km/s, Myr with the stars in HENDOS id order. Uses PeTar's own Python
+    module (from <prefix>/include, beside its bin) to read the columns, or
+    failing that the documented first columns: m, x, y, z, vx, vy, vz,
+    bin_stat, r_search, id."""
+    import glob
+    from starlabio import DynSnapshot
+    inc = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(exe))), 'include')
+    if os.path.isdir(inc) and inc not in sys.path:
+        sys.path.append(inc)
+    try:
+        import petar
+    except ImportError:
+        petar = None
+    files = [f for f in glob.glob(os.path.join(rundir, 'data.*'))
+             if f.rsplit('.', 1)[1].isdigit()]
+    files.sort(key=lambda f: int(f.rsplit('.', 1)[1]))
+    nreal = len(hendos_id)
+    snaps = []
+    for f in files:
+        with open(f) as fh:
+            head = fh.readline().split()
+        t = float(head[2])
+        got = False
+        if petar is not None:
+            try:
+                p = petar.Particle(interrupt_mode='none', external_mode='none')
+                p.loadtxt(f, skiprows=1)
+                m, pos, vel, pid = p.mass, p.pos, p.vel, p.id
+                got = True
+            except Exception:
+                got = False
+        if not got:
+            d = np.loadtxt(f, skiprows=1, ndmin=2)
+            m, pos, vel, pid = d[:, 0], d[:, 1:4], d[:, 4:7], d[:, 9]
+        pid = np.asarray(pid).astype(int)
+        real = (pid >= 1) & (pid <= nreal)          # no artificial particles
+        hid = hendos_id[pid[real] - 1]
+        k = np.argsort(hid)
+        snaps.append(DynSnapshot(t, hid[k], np.asarray(m)[real][k], np.asarray(pos)[real][k],
+                                 np.asarray(vel)[real][k] * KMS_PER_PCMYR))
+    return snaps
+
+
 def read_systems(icfile, ids):
     """The system number of each star of an initial conditions file with
     multiples (the file <icfile>.systems written by addmultiples.py), in
@@ -287,7 +412,11 @@ def finish(result, snaps, e0, tend, n0, ecl0=None):
 
 
 def series_style(series):
-    return KIRA_STYLE if series == 'kira' else HENDOS_MODES[series]
+    if series == 'kira':
+        return KIRA_STYLE
+    if series == 'petar':
+        return PETAR_STYLE
+    return HENDOS_MODES[series]
 
 
 # ----------------------------------------------------------------------
@@ -382,7 +511,11 @@ def check(a, out, units, ic, e0, dt):
         return ok
 
     print('\nCHECK: one output interval (%.4g Myr) with each code' % dt)
-    if shutil.which(a.kira) is None and not os.path.exists(a.kira):
+    ksnaps = []
+    cname = 'kira'
+    if a.skip_kira:
+        pass
+    elif shutil.which(a.kira) is None and not os.path.exists(a.kira):
         report(False, 'cannot find kira (%s) - put it on your path or give --kira' % a.kira)
         good = False
         ksnaps = []
@@ -411,6 +544,25 @@ def check(a, out, units, ic, e0, dt):
         e1 = total_energy(last.m, last.pos, last.vel, G_PHYS)
         good &= report(abs(e1 - e0) < 1e-3 * abs(e0),
                        'HENDOS energy error %.2e (should be small)' % (abs(e1 - e0) / abs(e0)))
+        if a.petar:
+            pres, psnaps = run_petar(out, a.icfile, dt, dt / 2, a.eta_petar[-1], a.petar,
+                                     a.petar_opts, a.threads)
+            print('   PeTar command:  %s' % pres['command'])
+            rd = os.path.join(out, 'petar_eta%g' % a.eta_petar[-1])
+            good &= report(pres['ok'] and len(psnaps) > 0,
+                           'PeTar ran and wrote snapshots that could be read (%d; logs: %s)'
+                           % (len(psnaps), rd))
+            if psnaps:
+                pl = psnaps[-1]
+                good &= report(pl.n == ic.n, 'PeTar kept every star (%d of %d)' % (pl.n, ic.n))
+                good &= report(abs(pl.time - dt) < 1e-3 * dt,
+                               'PeTar reached the end (%.6g of %.6g Myr)' % (pl.time, dt))
+                ep = total_energy(pl.m, pl.pos, pl.vel, G_PHYS)
+                good &= report(abs(ep - e0) < 1e-3 * abs(e0),
+                               'PeTar energy error %.2e of the total (should be small)'
+                               % (abs(ep - e0) / abs(e0)))
+                ksnaps = psnaps
+                cname = 'PeTar'
         if ksnaps:
             # the same stars in the same order: compare positions, relative
             # to the size of the system
@@ -422,8 +574,9 @@ def check(a, out, units, ic, e0, dt):
                 kp = k.pos[ik] - (k.m[:, None] * k.pos).sum(0) / k.m.sum()
                 hp = h.pos[ih] - (h.m[:, None] * h.pos).sum(0) / h.m.sum()
                 diff = np.median(np.sqrt(((kp - hp) ** 2).sum(1))) / size
-                good &= report(diff < 1e-2, 'kira and HENDOS agree on the positions after '
-                               'one interval (median difference %.1e of the rms radius)' % diff)
+                good &= report(diff < 1e-2, '%s and HENDOS agree on the positions after '
+                               'one interval (median difference %.1e of the rms radius)'
+                               % (cname, diff))
     print('\nAll is well: run the benchmark.' if good else
           '\nSomething is wrong: look at the logs above before running the benchmark.')
     return 0 if good else 1
@@ -452,7 +605,18 @@ def main():
                    help='only check that kira and HENDOS run on these stars and agree '
                         'for one output interval, then stop')
     p.add_argument('--skip-hendos', action='store_true', help='do not run HENDOS')
+    p.add_argument('--petar', default=None,
+                   help='the PeTar executable: run PeTar too [not run]')
+    p.add_argument('--eta-petar', type=float, nargs='+', default=[0.1],
+                   help='PeTar --hermite-eta values to run [0.1]')
+    p.add_argument('--petar-ar-err', type=float, default=None,
+                   help="PeTar's --energy-err-ar, the accuracy of its AR integrator [PeTar's "
+                        "default, 1e-8]")
+    p.add_argument('--petar-opts', default='',
+                   help='more PeTar options, as one string [none]')
     a = p.parse_args()
+    if a.petar_ar_err is not None:
+        a.petar_opts = ('--energy-err-ar %g ' % a.petar_ar_err) + a.petar_opts
 
     out = a.out or 'bench_' + os.path.splitext(os.path.basename(a.icfile))[0]
     os.makedirs(out, exist_ok=True)
@@ -485,11 +649,16 @@ def main():
         jobs += [(mode, eta) for mode in a.modes for eta in a.eta_hendos]
     if not a.skip_kira:
         jobs += [('kira', eta) for eta in a.eta_kira]
+    if a.petar:
+        jobs += [('petar', eta) for eta in a.eta_petar]
     for series, eta in jobs:
         label = series_style(series)['label']
         print('running %s with eta = %g ...' % (label, eta), flush=True)
         if series == 'kira':
             result, snaps = run_kira(out, units, a.tend, dt, eta, a.kira)
+        elif series == 'petar':
+            result, snaps = run_petar(out, a.icfile, a.tend, dt, eta, a.petar, a.petar_opts,
+                                      a.threads)
         else:
             result, snaps = run_hendos(out, a.icfile, a.hermite, a.tend, dt, eta, a.threads,
                                        series)
@@ -520,6 +689,9 @@ def main():
                 notes.append('NUMBER OF STARS CHANGED to %d' % r['n_end'])
             if 'energy_error_total' in r:
                 notes.append('total max |dE/E| %.1e' % r['energy_error_total'])
+            if r['code'] == 'PeTar':
+                notes.append('%d thread(s), %d primordial pairs (-b)'
+                             % (r['threads'], r['n_primordial_binaries']))
             if r['code'] == 'HENDOS':
                 notes.append('%d thread(s)' % r['threads'])
                 if r.get('etap'):
