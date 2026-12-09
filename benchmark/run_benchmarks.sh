@@ -5,6 +5,7 @@
 #   cd HENDOS/benchmark
 #   ./run_benchmarks.sh            the standard set (a few hours: three seeds)
 #   ./run_benchmarks.sh quick      one small test, to try things out (minutes)
+#   ./run_benchmarks.sh quick_petar  the same, HENDOS against PeTar (PETAR=path)
 #   ./run_benchmarks.sh big        the standard set plus 16,000 stars (many hours)
 #   ./run_benchmarks.sh check      only build, make the stars and run the check
 #   ./run_benchmarks.sh multiples_hendos  the same with HENDOS alone (eta 0.02,
@@ -65,9 +66,11 @@ SET=${1:-standard}
 NOKIRA=0; DOCHECK=1
 OTHER=kira                                     # the code HENDOS is compared with
 [ "$SET" = multiples_petar ] && OTHER=PeTar
+[ "$SET" = quick_petar ] && OTHER=PeTar
 [ "$SET" = multiples_hendos ] && OTHER="itself (no other code)"
 [ "$SET" = multiples_hendos ] && { NOKIRA=1; DOCHECK=0; }
 [ "$SET" = multiples_petar ] && NOKIRA=1
+[ "$SET" = quick_petar ] && NOKIRA=1
 if [[ $SET == multiples* ]]; then
     SEEDS=${SEEDS:-"$(seq -s ' ' 1 20)"}
 else
@@ -80,6 +83,8 @@ REDO=${REDO:-0}       # 1: run again tests that have already finished
 
 # >>> CHANGE HERE: the tests - name, tend (Myr), HENDOS modes
 QUICK=(  "plummer_eq_1k   2  direct neighbours" )
+# quick_petar: the same Plummer spheres, HENDOS against PeTar (minutes)
+QUICKP=( "plummer_eq_1k:petar   2  direct neighbours | --skip-kira --petar $PETAR --eta-petar 0.2 0.1 0.05" )
 STANDARD=( "plummer_eq_1k  10  direct neighbours"
            "plummer_imf_1k 10  direct neighbours"
            "fractal_cool_1k 5  direct neighbours nofew nobin"
@@ -103,13 +108,14 @@ MULT=(     "fractal_mult_1k        5  direct | --eta-hendos 0.02 --eta-kira 0.1 
 
 case "$SET" in
     quick)    TESTS=("${QUICK[@]}") ;;
+    quick_petar) TESTS=("${QUICKP[@]}") ;;
     standard) TESTS=("${STANDARD[@]}") ;;
     big)      TESTS=("${STANDARD[@]}" "${BIG[@]}") ;;
     check)    TESTS=("${QUICK[@]}") ;;
     multiples) TESTS=("${MULT[@]}") ;;
     multiples_hendos) TESTS=("${MULTH[@]}") ;;
     multiples_petar) TESTS=("${MULTP[@]}") ;;
-    *) echo "usage: $0 [quick|standard|big|check|multiples|multiples_hendos|multiples_petar]"; exit 1 ;;
+    *) echo "usage: $0 [quick|quick_petar|standard|big|check|multiples|multiples_hendos|multiples_petar]"; exit 1 ;;
 esac
 
 echo "=============================================================================="
@@ -163,7 +169,7 @@ for t in "${TESTS[@]}"; do
     done
 done
 
-if [ "$SET" = multiples_petar ] && ! command -v "$PETAR" > /dev/null 2>&1 && [ ! -x "$PETAR" ]; then
+if [[ $SET == *petar ]] && ! command -v "$PETAR" > /dev/null 2>&1 && [ ! -x "$PETAR" ]; then
     echo "ERROR: cannot find PeTar ('$PETAR'). Put it on your path or give PETAR=/path/to/petar"
     exit 1
 fi
@@ -194,7 +200,7 @@ write_summary() {
     {
         echo "HENDOS against $OTHER - '$SET' set, seeds $SEEDS, HENDOS on $THREADS thread(s)"
         case $SET in
-            multiples_petar)  echo "PeTar: $(command -v "$PETAR" || echo "$PETAR")    date: $(date '+%Y-%m-%d %H:%M')" ;;
+            *petar)           echo "PeTar: $(command -v "$PETAR" || echo "$PETAR")    date: $(date '+%Y-%m-%d %H:%M')" ;;
             multiples_hendos) echo "date: $(date '+%Y-%m-%d %H:%M')" ;;
             *)                echo "kira: $(command -v "$KIRA" || echo "$KIRA")    date: $(date '+%Y-%m-%d %H:%M')" ;;
         esac
