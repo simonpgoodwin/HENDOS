@@ -1,6 +1,6 @@
 #!/bin/bash
 # =====================================================================
-# HENDOS against Starlab's kira: the whole benchmark in one go
+# HENDOS against Starlab's kira (or PeTar): the whole benchmark in one go
 #
 #   cd HENDOS/benchmark
 #   ./run_benchmarks.sh            the standard set (a few hours: three seeds)
@@ -9,6 +9,8 @@
 #   ./run_benchmarks.sh check      only build, make the stars and run the check
 #   ./run_benchmarks.sh multiples_hendos  the same with HENDOS alone (eta 0.02,
 #                                  then 0.01): a convergence ensemble
+#   ./run_benchmarks.sh multiples_petar   the same with PeTar (PETAR=path): HENDOS's
+#                                  runs come from multiples_hendos, PeTar's here
 #   ./run_benchmarks.sh multiples  cool fractals with primordial binaries and
 #                                  triples, an ensemble of 20 (see README.md;
 #                                  a few days on one core). Each member is
@@ -28,6 +30,7 @@
 # Settings, given in front of the command, e.g.
 #   KIRA=/opt/starlab/bin/kira SEEDS="1 2 3" ./run_benchmarks.sh
 #   KIRA      the kira executable                      [kira, on your path]
+#   PETAR     the PeTar executable (multiples_petar)   [petar, on your path]
 #   SEEDS     random number seeds: every test is run once for each
 #             (single runs vary, so use several for anything you quote)
 #                                                      ["1 2 3"]
