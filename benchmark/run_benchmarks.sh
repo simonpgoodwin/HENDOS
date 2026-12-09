@@ -60,6 +60,9 @@ KIRA=${KIRA:-kira}
 PETAR=${PETAR:-petar}
 SET=${1:-standard}
 NOKIRA=0; DOCHECK=1
+OTHER=kira                                     # the code HENDOS is compared with
+[ "$SET" = multiples_petar ] && OTHER=PeTar
+[ "$SET" = multiples_hendos ] && OTHER="itself (no other code)"
 [ "$SET" = multiples_hendos ] && { NOKIRA=1; DOCHECK=0; }
 [ "$SET" = multiples_petar ] && NOKIRA=1
 if [[ $SET == multiples* ]]; then
@@ -107,7 +110,7 @@ case "$SET" in
 esac
 
 echo "=============================================================================="
-echo "  HENDOS against kira: '$SET' set, seeds $SEEDS, HENDOS on $THREADS thread(s)"
+echo "  HENDOS against $OTHER: '$SET' set, seeds $SEEDS, HENDOS on $THREADS thread(s)"
 echo "=============================================================================="
 
 # ---- 1. build
@@ -170,7 +173,7 @@ extra=""
 [[ ${TESTS[0]} == *"|"* ]] && extra=${TESTS[0]#*|}
 seed=${SEEDS%% *}
 echo
-echo "checking kira and HENDOS on $(icname "$name" "$seed") ..."
+echo "checking $OTHER and HENDOS on $(icname "$name" "$seed") ..."
 (cd "$RUN" && python3 "$BENCH/bench_kira.py" "$(icname "$name" "$seed")" --tend "$tend" \
     --kira "$KIRA" --threads "$THREADS" --out "$BENCH/results/check" --check $extra)
 ok=$?
@@ -186,8 +189,12 @@ fi
 write_summary() {
     summary="$BENCH/results/summary.txt"
     {
-        echo "HENDOS against kira - '$SET' set, seeds $SEEDS, HENDOS on $THREADS thread(s)"
-        echo "kira: $(command -v "$KIRA" || echo "$KIRA")    date: $(date '+%Y-%m-%d %H:%M')"
+        echo "HENDOS against $OTHER - '$SET' set, seeds $SEEDS, HENDOS on $THREADS thread(s)"
+        case $SET in
+            multiples_petar)  echo "PeTar: $(command -v "$PETAR" || echo "$PETAR")    date: $(date '+%Y-%m-%d %H:%M')" ;;
+            multiples_hendos) echo "date: $(date '+%Y-%m-%d %H:%M')" ;;
+            *)                echo "kira: $(command -v "$KIRA" || echo "$KIRA")    date: $(date '+%Y-%m-%d %H:%M')" ;;
+        esac
         for d in "$BENCH"/results/*_s*/; do
             [ -f "$d/results.txt" ] && { echo; cat "$d/results.txt"; }
         done

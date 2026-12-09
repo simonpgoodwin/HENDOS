@@ -465,7 +465,8 @@ def make_plots(out, results, curves, title):
                   color=TEXT2)
     ax.set_ylabel('wall-clock time (s)', color=TEXT2)
     ax.set_title(title, color=TEXT, loc='left', fontsize=11)
-    ax.legend(frameon=False, labelcolor=TEXT)
+    if ax.get_legend_handles_labels()[0]:
+        ax.legend(frameon=False, labelcolor=TEXT)
     style(ax)
     fig.tight_layout()
     fig.savefig(os.path.join(out, 'bench_time_error.png'), dpi=150, facecolor=SURFACE)
@@ -492,7 +493,8 @@ def make_plots(out, results, curves, title):
     ax.set_xlabel('time (Myr)', color=TEXT2)
     ax.set_ylabel('half-mass radius (pc)', color=TEXT2)
     ax.set_title(title, color=TEXT, loc='left', fontsize=11)
-    ax.legend(frameon=False, labelcolor=TEXT)
+    if ax.get_legend_handles_labels()[0]:
+        ax.legend(frameon=False, labelcolor=TEXT)
     style(ax)
     fig.tight_layout()
     fig.savefig(os.path.join(out, 'bench_halfmass.png'), dpi=150, facecolor=SURFACE)
