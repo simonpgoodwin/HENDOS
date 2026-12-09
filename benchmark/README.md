@@ -1,29 +1,42 @@
-# Benchmarking HENDOS against Starlab's kira
+# Benchmarking HENDOS against PeTar and Starlab's kira
 
-Runs the same stars through both codes and compares how long each takes to
-reach a given accuracy. HENDOS can do the same problem in several ways
-(direct sums, the neighbour scheme, the tree, with or without regularised
-groups), so it is run in one or more *modes*, and each mode is compared with
-kira as a curve of its own.
+Runs the same stars through HENDOS and another code and compares how long each
+takes to reach a given accuracy, and whether they get the same answers. The
+other code is PeTar (Wang et al. 2020; tree, Hermite and slow-down AR) or
+Starlab's kira. kira is fine for smooth clusters but cannot do cool fractals
+with primordial binaries and triples (see "The multiples test"), so PeTar is
+the comparison for what HENDOS is for. HENDOS can do the same problem in
+several ways (direct sums, the neighbour scheme, the tree, with or without
+regularised groups), so it is run in one or more *modes*, and each mode is a
+curve of its own.
 
 **Keep this file up to date: if the scripts or what they measure change,
 change this in the same edit.**
 
 | File | What it is |
 |---|---|
-| `run_benchmarks.sh` | **start here**: builds everything, makes the stars, checks kira, runs the whole set of tests |
+| `run_benchmarks.sh` | **start here**: builds everything, makes the stars, checks the other code against HENDOS, runs the whole set of tests |
 | `ics/*.nml` | the initial conditions of the tests, for `makeics` |
-| `bench_kira.py` | runs both codes on one set of stars, times them, measures the energy errors, makes the table and plots |
+| `bench_kira.py` | runs the codes (HENDOS, and kira and/or PeTar) on one set of stars, times them, measures the energy errors, makes the table and plots (the name is historical) |
 | `starlabio.py` | converts a HENDOS file to Starlab's `dyn` format, and reads `dyn` files (kira output) |
 
 Needs Python 3 with `numpy` and `matplotlib`, the `analysis` directory next to
 this one, a C compiler with OpenMP and gfortran (to build `hermite` and
-`makeics`), and Starlab's `kira`.
+`makeics`), and PeTar (with its `petar.init` beside it) or Starlab's `kira`.
 
 ## The quick way
+In bash; in tcsh write `env PETAR=... ./run_benchmarks.sh ...` and `>&` for
+`> file 2>&1`.
 ```
 cd HENDOS/benchmark
-./run_benchmarks.sh quick        one small test (a few minutes), to see that all is well
+PETAR=/path/to/petar ./run_benchmarks.sh quick_petar
+                                 one small test against PeTar (a few minutes)
+PETAR=/path/to/petar ./run_benchmarks.sh multiples_petar
+                                 cool fractals with primordial multiples, PeTar (days)
+./run_benchmarks.sh multiples_hendos
+                                 the same with HENDOS alone (days)
+KIRA=/path/to/kira, with:
+./run_benchmarks.sh quick        one small test against kira (a few minutes)
 ./run_benchmarks.sh              the standard set (an hour or so)
 ./run_benchmarks.sh big          the standard set and 16,000 stars (many hours)
 KIRA=/path/to/kira SEEDS="1 2 3" ./run_benchmarks.sh

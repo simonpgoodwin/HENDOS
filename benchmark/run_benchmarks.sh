@@ -170,7 +170,16 @@ for t in "${TESTS[@]}"; do
 done
 
 if [[ $SET == *petar ]] && ! command -v "$PETAR" > /dev/null 2>&1 && [ ! -x "$PETAR" ]; then
-    echo "ERROR: cannot find PeTar ('$PETAR'). Put it on your path or give PETAR=/path/to/petar"
+    echo "ERROR: cannot find PeTar: PETAR is '$PETAR'."
+    if [ -L "$PETAR" ]; then
+        echo "       It is a link to '$(readlink "$PETAR")', which does not exist - PeTar"
+        echo "       was probably moved after it was installed (reinstall it where it is now)."
+    elif [ -e "$PETAR" ]; then
+        echo "       It exists but cannot be run (chmod +x?)."
+    else
+        echo "       Nothing is there. Give the full path: PETAR=/path/to/petar/bin/petar"
+        echo "       (tcsh: env PETAR=/path/to/petar/bin/petar ./run_benchmarks.sh ...)"
+    fi
     exit 1
 fi
 
