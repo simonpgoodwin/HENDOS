@@ -348,7 +348,7 @@ set D = /local/spg/backed_up_on_astro3
 cd $D/hendos/HENDOS/benchmark
 python3 nbody6_patch.py $D/nbody6 $D/nbody6_bench
 cd $D/nbody6_bench/Ncode
-make >& make.log
+make >&! make.log
 ```
 NBODY6's snapshot file OUT3 is single precision, which knows a position of
 1 pc only to about 1e-7 pc - a 10 au binary's separation (5e-5 pc) would then

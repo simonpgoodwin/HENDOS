@@ -153,12 +153,12 @@ def main():
     patch_output(os.path.join(src, 'Ncode', 'output.f'), write=False)
     patch_chdata(os.path.join(src, 'Nchain', 'chdata.f'), write=False)
     shutil.copytree(src, dst, symlinks=True)
-    # no old objects or executable: make must rebuild everything
+    # no old objects, executable or build log: make must rebuild everything
     for d in ('Ncode', 'Nchain', 'Chain'):
         dd = os.path.join(dst, d)
         if os.path.isdir(dd):
             for f in os.listdir(dd):
-                if f.endswith('.o') or f in ('nbody6', 'nbody6.exe'):
+                if f.endswith('.o') or f in ('nbody6', 'nbody6.exe', 'make.log'):
                     os.remove(os.path.join(dd, f))
     patch_output(os.path.join(dst, 'Ncode', 'output.f'))
     patch_chdata(os.path.join(dst, 'Nchain', 'chdata.f'))
