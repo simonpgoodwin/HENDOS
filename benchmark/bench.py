@@ -472,7 +472,7 @@ def nbody6_units(m, pos, systems):
 
 
 def nbody6_input(n, nbin, etai, etar, etau, deltat, tcrit, rbar, zmbar, q, mmax, mmin,
-                 nnbmax, rmin, dtmin, smax):
+                 nnbmax, rmin, dtmin, smax, kz_set=None):
     """NBODY6's input (standard input), for stars read unscaled from
     fort.10. The lines and options are those of Ncode/input.f, data.f and
     scale.f of the NBODY6 version this was written against (Aarseth's
@@ -490,6 +490,8 @@ def nbody6_input(n, nbin, etai, etar, etau, deltat, tcrit, rbar, zmbar, q, mmax,
     kz[30] = 1     # chain regularisation
     kz[38] = 1     # force polynomial corrections
     kz[40] = 3     # neighbour number control
+    for j, v in (kz_set or {}).items():      # --nbody6-kz overrides
+        kz[j] = v
     # off on purpose: 2 (restarts), 14 (no tidal field), 17 (eta must stay
     # as given), 19 (no stellar evolution), 23 (no escaper removal),
     # 31 (no c.m. correction), 32 (no growing output intervals), 35 (no time offset)
@@ -511,7 +513,19 @@ def nbody6_input(n, nbin, etai, etar, etau, deltat, tcrit, rbar, zmbar, q, mmax,
     return '\n'.join(lines) + '\n'
 
 
-def run_nbody6(out, icfile, tend, dt, eta, nbody6='nbody6', etar_ratio=1.0, etau=0.2):
+def nbody6_kz(items):
+    """--nbody6-kz j=value ... as a dict {j: value}."""
+    out = {}
+    for item in items:
+        j, v = item.split('=')
+        if not 1 <= int(j) <= 50:
+            raise SystemExit('--nbody6-kz: option %s is not 1 to 50' % j)
+        out[int(j)] = int(v)
+    return out
+
+
+def run_nbody6(out, icfile, tend, dt, eta, nbody6='nbody6', etar_ratio=1.0, etau=0.2,
+               nnbmax=None, kz_set=None):
     """One NBODY6 run (a copy patched by nbody6_patch.py) from a HENDOS
     initial conditions file, with ETAI = eta. Returns results and the
     snapshots (Msun, pc, km/s, Myr; stars in the order of the HENDOS ids)."""
@@ -555,11 +569,13 @@ def run_nbody6(out, icfile, tend, dt, eta, nbody6='nbody6', etar_ratio=1.0, etau
     tcrit = (nout + 0.5) * deltat         # NBODY6 stops at the first output past TCRIT - DTADJ
     rmin = 2.0 / ic.n                     # Aarseth's 4 RSCALE / N, RSCALE about 1/2
     dtmin = 0.04 * np.sqrt(eta / 0.02) * np.sqrt(rmin ** 3 * ic.n)
-    nnbmax = int(min(400, max(30, 3.0 * np.sqrt(ic.n))))
+    if not nnbmax:
+        nnbmax = int(min(400, max(30, 3.0 * np.sqrt(ic.n))))
     smax = min(0.125, dyadic(deltat))
     etar = eta * etar_ratio
     text = nbody6_input(ic.n, nbin, eta, etar, etau, deltat, tcrit, u['length'],
-                        u['mass'] / ic.n, q, m.max(), m.min(), nnbmax, rmin, dtmin, smax)
+                        u['mass'] / ic.n, q, m.max(), m.min(), nnbmax, rmin, dtmin, smax,
+                        kz_set)
     with open(os.path.join(rundir, 'nbody6.inp'), 'w') as fh:
         fh.write(text)
     with open(os.path.join(rundir, 'units.json'), 'w') as fh:
@@ -570,6 +586,7 @@ def run_nbody6(out, icfile, tend, dt, eta, nbody6='nbody6', etar_ratio=1.0, etau
     result = dict(code='NBODY6', series='nbody6', eta=float(eta), etar=float(etar),
                   etau=float(etau), wall_s=0.0, ok=False, command=command,
                   n_primordial_binaries=nbin, nnbmax=nnbmax, threads=1,
+                  kz_set={str(k): v for k, v in (kz_set or {}).items()},
                   time_unit_Myr=u['time'], length_unit_pc=u['length'])
 
     def unlimit():
@@ -884,7 +901,8 @@ def check(a, out, units, ic, e0, dt):
                 cname = 'PeTar'
         if a.nbody6:
             nres, nsnaps = run_nbody6(out, a.icfile, dt, dt / 2, a.eta_nbody6[-1], a.nbody6,
-                                      a.nbody6_etar, a.nbody6_etau)
+                                      a.nbody6_etar, a.nbody6_etau,
+                                      a.nbody6_nnbmax, nbody6_kz(a.nbody6_kz))
             rd = os.path.join(out, 'nbody6_eta%g' % a.eta_nbody6[-1])
             print('   NBODY6 command:  %s   (in %s)' % (nres['command'], rd))
             good &= report(nres['ok'],
@@ -995,6 +1013,10 @@ def main():
                    help='NBODY6 ETAI values to run (at most 0.08) [0.04 0.02 0.01]')
     p.add_argument('--nbody6-etar', type=float, default=1.0,
                    help='NBODY6 ETAR as a multiple of ETAI (ETAR at most 0.16) [1]')
+    p.add_argument('--nbody6-nnbmax', type=int, default=None,
+                   help='NBODY6 NNBMAX, its largest neighbour number [3 sqrt(N), 30 to 400]')
+    p.add_argument('--nbody6-kz', nargs='+', default=[],
+                   help='NBODY6 options to change, as j=value, e.g. 26=0 40=0 [none]')
     p.add_argument('--nbody6-etau', type=float, default=0.2,
                    help="NBODY6 ETAU, its KS accuracy (at most 0.5) [0.2, Aarseth's standard]")
     a = p.parse_args()
@@ -1049,7 +1071,8 @@ def main():
                                       a.petar_opts, a.threads, dtsoft=eta)
         elif series == 'nbody6':
             result, snaps = run_nbody6(out, a.icfile, a.tend, dt, eta, a.nbody6,
-                                       a.nbody6_etar, a.nbody6_etau)
+                                       a.nbody6_etar, a.nbody6_etau,
+                                      a.nbody6_nnbmax, nbody6_kz(a.nbody6_kz))
         else:
             result, snaps = run_hendos(out, a.icfile, a.hermite, a.tend, dt, eta, a.threads,
                                        series)
@@ -1093,6 +1116,8 @@ def main():
                              '(NBIN0), time unit %.4g Myr'
                              % (r['eta'], r['etar'], r['etau'], r['nnbmax'],
                                 r['n_primordial_binaries'], r['time_unit_Myr']))
+                if r.get('kz_set'):
+                    notes.append('KZ ' + ' '.join('%s=%s' % kv for kv in r['kz_set'].items()))
                 if r.get('bad_snapshots'):
                     notes.append('%d SNAPSHOTS SKIPPED' % r['bad_snapshots'])
                 if r.get('halted'):

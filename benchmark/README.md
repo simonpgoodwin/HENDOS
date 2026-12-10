@@ -402,6 +402,18 @@ How the stars are given to NBODY6 (`run_nbody6` in `bench.py`):
   which not every star is found once is skipped and counted (the table says
   so).
 
+**NBODY6's energy floor** (`quick_nbody6`, 10 December): at its standard
+settings NBODY6 is 3-6 times faster than HENDOS on the 1k Plummer spheres,
+but its error stops at about 1.3e-6 over 2 Myr however small ETAI (0.04:
+6e-6 to 1.5e-5; 0.02 and 0.01: 1.3e-6 to 3e-6), where HENDOS reaches 1e-9.
+NBODY6's own running total of its energy error (ERRTOT in its log) agrees
+with ours, so the floor is NBODY6's and not our reading of it; and its
+error per interval is already 1e-7 before any KS binary exists, so it is
+not the KS binaries. `scan_nbody6` changes one setting at a time (ETAI
+0.005, ETAR = ETAI/2, ETAU 0.05, no slow-down, no force-polynomial
+corrections, NNBMAX 200 and 640 with no neighbour control) to find what sets
+it; `--nbody6-kz j=value` and `--nbody6-nnbmax` change any option by hand.
+
 The first check with the real NBODY6 (10 December, 1k Plummer): the first
 snapshot gives back the initial conditions to 1e-15, energy error 4e-8 over
 one interval, positions agree with HENDOS to 1e-9 of the rms radius.
