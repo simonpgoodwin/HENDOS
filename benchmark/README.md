@@ -413,6 +413,13 @@ not the KS binaries. `scan_nbody6` changes one setting at a time (ETAI
 0.005, ETAR = ETAI/2, ETAU 0.05, no slow-down, no force-polynomial
 corrections, NNBMAX 200 and 640 with no neighbour control) to find what sets
 it; `--nbody6-kz j=value` and `--nbody6-nnbmax` change any option by hand.
+The scan (seed 1, ETAI 0.01, 2 Myr): **ETAR is what sets it.** ETAR = ETAI/2
+took the error from 1.4e-6 to 1.0e-7 (1.9 s); ETAU 0.05, no slow-down and
+no force-polynomial corrections changed nothing; NNBMAX 200 or 640 helped a
+little (5e-7); ETAI 0.005 with ETAR = ETAI gave 3.4e-7. Aarseth's standard
+input has ETAR = ETAI/2 (0.02, 0.01), which we did not copy. `etar_nbody6`
+runs ETAI 0.02, 0.01, 0.005 with ETAR = ETAI/2, /4 and /8, so NBODY6's
+best time at each accuracy can be set against HENDOS's.
 
 The first check with the real NBODY6 (10 December, 1k Plummer): the first
 snapshot gives back the initial conditions to 1e-15, energy error 4e-8 over
