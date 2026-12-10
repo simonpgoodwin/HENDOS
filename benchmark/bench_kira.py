@@ -330,20 +330,27 @@ def read_petar_snapshots(rundir, exe, hendos_id):
         import petar
     except ImportError:
         petar = None
+    import re
+    # only the snapshots, data.<number> - not data.group.0, data.esc.0, ...
     files = [f for f in glob.glob(os.path.join(rundir, 'data.*'))
-             if f.rsplit('.', 1)[1].isdigit()]
+             if re.fullmatch(r'data\.\d+', os.path.basename(f))]
     files.sort(key=lambda f: int(f.rsplit('.', 1)[1]))
     nreal = len(hendos_id)
     snaps = []
     for f in files:
         with open(f) as fh:
             head = fh.readline().split()
+        if len(head) < 3:
+            continue                                # not a snapshot after all
         t = float(head[2])
         got = False
         if petar is not None:
             try:
-                p = petar.Particle(interrupt_mode='none', external_mode='none')
-                p.loadtxt(f, skiprows=1)
+                import warnings
+                with warnings.catch_warnings():
+                    warnings.simplefilter('error')      # a column mismatch is an error here
+                    p = petar.Particle(interrupt_mode='none', external_mode='none')
+                    p.loadtxt(f, skiprows=1)
                 m, pos, vel, pid = p.mass, p.pos, p.vel, p.id
                 got = True
             except Exception:
