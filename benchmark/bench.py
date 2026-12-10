@@ -596,7 +596,9 @@ def run_nbody6(out, icfile, tend, dt, eta, nbody6='nbody6', etar_ratio=1.0, etau
     path = os.path.join(rundir, 'OUT3D')
     snaps, bad = [], 0
     if os.path.exists(path):
-        snaps, bad = read_nbody6_snapshots(path, ic.n, ic.id[order], u, rcm, vcm)
+        snaps, bad, shifted = read_nbody6_snapshots(path, ic.n, ic.id[order], u, rcm, vcm,
+                                                    deltat)
+        result['time_labels_corrected'] = shifted
     elif code == 0:
         print('   NBODY6 wrote no OUT3D: is it the copy patched by nbody6_patch.py?')
     result['bad_snapshots'] = bad
@@ -604,13 +606,21 @@ def run_nbody6(out, icfile, tend, dt, eta, nbody6='nbody6', etar_ratio=1.0, etau
     return result, snaps
 
 
-def read_nbody6_snapshots(path, n, hendos_id, u, rcm, vcm):
+def read_nbody6_snapshots(path, n, hendos_id, u, rcm, vcm, deltat=None):
     """The snapshots in OUT3D (from a NBODY6 patched by nbody6_patch.py), in
     Msun, pc, km/s, Myr with the stars in HENDOS id order. Every star (NAME
     1 to n) must be there once with its mass; the chain members, written
     again under their own names, replace what is in their slots. A snapshot
     without every star is skipped and counted. Returns (snapshots, number
-    skipped)."""
+    skipped).
+
+    Output times: an NBODY6 output made from ADJUST has its stars predicted
+    to the adjust time (TIME = TADJ), but TTOT, which the unpatched OUT3
+    writes, can still be the later block time (intgrt.f sets TTOT before
+    TIME is put back). The first patch wrote TTOT; the patch now writes
+    TIME + TOFF. Either way, as every output here is at a whole number of
+    output intervals (deltat, N-body units), a time within 1% of one is put
+    on it. Returns (snapshots, number skipped, number of times corrected)."""
     from starlabio import DynSnapshot
     blocks, cur = [], None
     with open(path) as fh:
@@ -624,7 +634,7 @@ def read_nbody6_snapshots(path, n, hendos_id, u, rcm, vcm):
                 target = cur['chain']
             elif line.strip() and cur is not None:
                 target.append(line)
-    snaps, bad, said = [], 0, False
+    snaps, bad, said, shifted = [], 0, False, 0
     for b in blocks:
         rows = np.loadtxt(b['rows'], ndmin=2) if b['rows'] else np.zeros((0, 8))
         name = rows[:, 0].astype(int)
@@ -647,13 +657,19 @@ def read_nbody6_snapshots(path, n, hendos_id, u, rcm, vcm):
                       'twice (further ones are only counted)' % (b['t'], missing, twice))
                 said = True
             continue
-        t = b['t'] * u['time']
+        tn = b['t']
+        if deltat:
+            k = round(tn / deltat)
+            if tn != k * deltat and abs(tn - k * deltat) < 0.01 * deltat:
+                tn = k * deltat
+                shifted += 1
+        t = tn * u['time']
         m = data[:, 0] * u['mass']
         pos = data[:, 1:4] * u['length'] + rcm + vcm * PCMYR_PER_KMS * t
         vel = data[:, 4:7] * u['velocity'] + vcm
         k = np.argsort(hendos_id)
         snaps.append(DynSnapshot(t, hendos_id[k], m[k], pos[k], vel[k]))
-    return snaps, bad
+    return snaps, bad, shifted
 
 
 def read_systems(icfile, ids):
@@ -874,6 +890,10 @@ def check(a, out, units, ic, e0, dt):
             good &= report(nres['ok'],
                            'NBODY6 ran and wrote snapshots that could be read (%d; log: %s)'
                            % (len(nsnaps), os.path.join(rd, 'nbody6.log')))
+            if nres.get('time_labels_corrected'):
+                print('   note  %d NBODY6 output time(s) put back on the output interval '
+                      '(its TTOT was the block time; see read_nbody6_snapshots)'
+                      % nres['time_labels_corrected'])
             if nres.get('bad_snapshots'):
                 good &= report(False, 'NBODY6 snapshots without every star: %d'
                                % nres['bad_snapshots'])

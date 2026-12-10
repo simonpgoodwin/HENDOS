@@ -392,8 +392,8 @@ limits were first set from those models, and some have since been set from
 the C runs.
 The break-even values of the neighbour scheme (200 stars) and of
 regularised groups (`NFEWFAC`) have not yet been measured on real timings.
-HENDOS has been compared with kira and PeTar (`benchmark/`); the NBODY6
-comparison has been tested here only with a stand-in for NBODY6.
+HENDOS has been compared with kira and PeTar (`benchmark/`), and checked
+against NBODY6 over one output interval.
 The initial conditions generator (Fortran) and the archived Fortran N-body
 code have not been compiled here, because there is no Fortran compiler in
 this environment.

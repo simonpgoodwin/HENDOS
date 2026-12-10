@@ -392,13 +392,19 @@ How the stars are given to NBODY6 (`run_nbody6` in `bench.py`):
   (`KZ(26) = 2`) and RMIN, DTMIN updated (`KZ(16) = 1`) as in Aarseth's
   standard input. All the options are in `nbody6_input` in `bench.py`, at its
   `>>> CHANGE HERE`; `nbody6.inp` in each run directory is the input used.
+- **Output times**: an output made at an energy adjustment has its stars
+  predicted to the adjustment time, but NBODY6's TTOT can still be the later
+  block time (found 10 December: the first real check read 0.0626221 for
+  0.0625 Myr, while the positions agreed with HENDOS at 0.0625 to 1e-9).
+  So a time within 1% of a whole number of output intervals is put on it
+  (the check says how many), and the patch now writes TIME + TOFF.
 - `nbody6_to_hendos_id.txt` maps NBODY6's names back to ours. A snapshot in
   which not every star is found once is skipped and counted (the table says
   so).
 
-These were tested here only with a stand-in for NBODY6 (no Fortran compiler
-in that workspace), which reads the input as `input.f`, `data.f` and
-`scale.f` do and checks it as `VERIFY` does; the first real run is the check.
+The first check with the real NBODY6 (10 December, 1k Plummer): the first
+snapshot gives back the initial conditions to 1e-15, energy error 4e-8 over
+one interval, positions agree with HENDOS to 1e-9 of the rms radius.
 
 ## A fair set of tests
 - An equal-mass Plummer sphere (`imf = 'equal'`) at N = 1000, 4000 and 16000

@@ -24,6 +24,8 @@ What is changed (two files; each change is checked before it is made):
                    to a new text file OUT3D at full precision, in N-body
                    units:
                        # T NTOT NZERO  <time> <ntot> <nzero>
+                       (time = TIME + TOFF, what the stars were predicted
+                       to; TTOT can be the later block time)
                        NAME  M  X Y Z  VX VY VZ          (NTOT lines)
                        # CHAIN <nch>                     (if a chain is on)
                        NAME  M  X Y Z  VX VY VZ          (nch lines)
@@ -67,13 +69,15 @@ OUTPUT_ADD_DECL = """\
 OUTPUT_ADD_WRITE = """\
 *       HENDOS benchmark patch: every star at full precision on OUT3D
 *       (N-body units): NAME, M, X(3), XDOT(3) one per line, then the
-*       chain members again under their own names.
+*       chain members again under their own names. The time is TIME +
+*       TOFF, the time the stars were predicted to: TTOT can still be the
+*       block time when ADJUST has set TIME back to TADJ.
       IF (FIRSTD) THEN
           OPEN (UNIT=93,STATUS='UNKNOWN',FORM='FORMATTED',
      &          FILE='OUT3D')
           FIRSTD = .FALSE.
       END IF
-      WRITE (93,960)  TTOT, NTOT, NZERO
+      WRITE (93,960)  TIME + TOFF, NTOT, NZERO
   960 FORMAT ('# T NTOT NZERO ',1P,E25.16,2I10)
       DO 961 J = 1,NTOT
           WRITE (93,962)  NAME(J), BODYS(J), (XS(K,J),K=1,3),
