@@ -11,6 +11,7 @@
 #   ./run_benchmarks.sh scan_nbody6  NBODY6 alone on one sphere, one setting
 #                                  changed at a time: what sets its energy floor
 #   ./run_benchmarks.sh etar_nbody6  NBODY6 with ETAR = ETAI/2, /4, /8 (seeds 1-3)
+#   ./run_benchmarks.sh floor_nbody6 NBODY6's KS settings, one at a time (seeds 1-3)
 #   ./run_benchmarks.sh big        the standard set plus 16,000 stars (many hours)
 #   ./run_benchmarks.sh check      only build, make the stars and run the check
 #   ./run_benchmarks.sh multiples_hendos  the same with HENDOS alone (eta 0.02,
@@ -133,6 +134,15 @@ SCANN=( "plummer_eq_1k:n6_base     2  direct | --skip-kira --skip-hendos --nbody
 ETARN=( "plummer_eq_1k:n6_r2  2  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.02 0.01 0.005 --nbody6-etar 0.5"
         "plummer_eq_1k:n6_r4  2  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.02 0.01 0.005 --nbody6-etar 0.25"
         "plummer_eq_1k:n6_r8  2  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.02 0.01 0.005 --nbody6-etar 0.125" )
+# floor_nbody6: with ETAR small NBODY6 still stops at 1e-7 to 1e-6 (etar_nbody6,
+# 10 Dec), worst on seed 3, which has the most close pairs. At ETAI 0.01,
+# ETAR 0.0025, one KS-side setting changed at a time
+FLOORN=( "plummer_eq_1k:n6f_base    2  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.01 --nbody6-etar 0.25"
+         "plummer_eq_1k:n6f_etau    2  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.01 --nbody6-etar 0.25 --nbody6-etau 0.05"
+         "plummer_eq_1k:n6f_noslow  2  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.01 --nbody6-etar 0.25 --nbody6-kz 26=0"
+         "plummer_eq_1k:n6f_gmin    2  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.01 --nbody6-etar 0.25 --nbody6-gmin 1e-9"
+         "plummer_eq_1k:n6f_all     2  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.01 --nbody6-etar 0.25 --nbody6-etau 0.05 --nbody6-kz 26=0 --nbody6-gmin 1e-9"
+         "plummer_eq_1k:n6f_nb200   2  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.01 --nbody6-etar 0.25 --nbody6-nnbmax 200 --nbody6-kz 40=0" )
 MULTN=(    "fractal_mult_1k:nbody6  5  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.02 0.01 --nout 40" )
 MULT=(     "fractal_mult_1k        5  direct | --eta-hendos 0.02 --eta-kira 0.1 --nout 40"
            "fractal_mult_1k:tight  5  direct | --eta-hendos 0.01 --eta-kira 0.05 --nout 40" )
@@ -149,8 +159,9 @@ case "$SET" in
     quick_nbody6) TESTS=("${QUICKN[@]}") ;;
     scan_nbody6) TESTS=("${SCANN[@]}"); SEEDS="1" ;;
     etar_nbody6) TESTS=("${ETARN[@]}") ;;
+    floor_nbody6) TESTS=("${FLOORN[@]}") ;;
     multiples_nbody6) TESTS=("${MULTN[@]}") ;;
-    *) echo "usage: $0 [quick|quick_petar|quick_nbody6|scan_nbody6|etar_nbody6|standard|big|check|multiples|multiples_hendos|multiples_petar|multiples_nbody6]"; exit 1 ;;
+    *) echo "usage: $0 [quick|quick_petar|quick_nbody6|scan_nbody6|etar_nbody6|floor_nbody6|standard|big|check|multiples|multiples_hendos|multiples_petar|multiples_nbody6]"; exit 1 ;;
 esac
 
 echo "=============================================================================="

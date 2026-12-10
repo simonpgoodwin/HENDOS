@@ -420,6 +420,14 @@ little (5e-7); ETAI 0.005 with ETAR = ETAI gave 3.4e-7. Aarseth's standard
 input has ETAR = ETAI/2 (0.02, 0.01), which we did not copy. `etar_nbody6`
 runs ETAI 0.02, 0.01, 0.005 with ETAR = ETAI/2, /4 and /8, so NBODY6's
 best time at each accuracy can be set against HENDOS's.
+Result (seeds 1-3): ETAR below ETAI/2 does not help much. Every
+combination stays at 1e-7 to 1.5e-6, worst on seed 3 (the sphere with the
+most close pairs: HENDOS regularised 6-9 there, 0-1 on the others); the best
+runs reach 1e-7 in 1.9-3.4 s, where HENDOS neighbours reach 1e-7 in 3 s and
+2e-9 to 1e-8 in 6-7.5 s. So a second floor, set by something else: the
+table now shows NBODY6's own running energy error (from its log) beside
+ours, `--nbody6-gmin` sets GMIN, and `floor_nbody6` changes the KS settings
+one at a time (ETAU 0.05, no slow-down, GMIN 1e-9, all three, NNBMAX 200).
 
 The first check with the real NBODY6 (10 December, 1k Plummer): the first
 snapshot gives back the initial conditions to 1e-15, energy error 4e-8 over

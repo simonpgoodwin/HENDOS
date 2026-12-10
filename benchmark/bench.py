@@ -57,6 +57,7 @@ one.
 """
 import argparse
 import json
+import re
 import os
 import shlex
 import subprocess
@@ -472,7 +473,7 @@ def nbody6_units(m, pos, systems):
 
 
 def nbody6_input(n, nbin, etai, etar, etau, deltat, tcrit, rbar, zmbar, q, mmax, mmin,
-                 nnbmax, rmin, dtmin, smax, kz_set=None):
+                 nnbmax, rmin, dtmin, smax, kz_set=None, gmin=1.0e-6):
     """NBODY6's input (standard input), for stars read unscaled from
     fort.10. The lines and options are those of Ncode/input.f, data.f and
     scale.f of the NBODY6 version this was written against (Aarseth's
@@ -504,7 +505,7 @@ def nbody6_input(n, nbin, etai, etar, etau, deltat, tcrit, rbar, zmbar, q, mmax,
              ]
     for row in range(5):
         lines.append(' '.join('%d' % kz[j] for j in range(1 + 10 * row, 11 + 10 * row)))
-    lines += [' '.join(f(x) for x in (dtmin, rmin, etau, 1.0, 1.0e-6, 1.0e-3)),
+    lines += [' '.join(f(x) for x in (dtmin, rmin, etau, 1.0, gmin, 1.0e-3)),
               # DTMIN RMIN ETAU ECLOSE GMIN GMAX
               '2.3 %s %s %d 0 0.02 0.0 %s' % (f(mmax), f(mmin), nbin, f(deltat)),
               # ALPHAS BODY1 BODYN NBIN0 NHI0 ZMET EPOCH0 DTPLOT
@@ -525,7 +526,7 @@ def nbody6_kz(items):
 
 
 def run_nbody6(out, icfile, tend, dt, eta, nbody6='nbody6', etar_ratio=1.0, etau=0.2,
-               nnbmax=None, kz_set=None):
+               nnbmax=None, kz_set=None, gmin=1.0e-6):
     """One NBODY6 run (a copy patched by nbody6_patch.py) from a HENDOS
     initial conditions file, with ETAI = eta. Returns results and the
     snapshots (Msun, pc, km/s, Myr; stars in the order of the HENDOS ids)."""
@@ -575,7 +576,7 @@ def run_nbody6(out, icfile, tend, dt, eta, nbody6='nbody6', etar_ratio=1.0, etau
     etar = eta * etar_ratio
     text = nbody6_input(ic.n, nbin, eta, etar, etau, deltat, tcrit, u['length'],
                         u['mass'] / ic.n, q, m.max(), m.min(), nnbmax, rmin, dtmin, smax,
-                        kz_set)
+                        kz_set, gmin)
     with open(os.path.join(rundir, 'nbody6.inp'), 'w') as fh:
         fh.write(text)
     with open(os.path.join(rundir, 'units.json'), 'w') as fh:
@@ -608,6 +609,16 @@ def run_nbody6(out, icfile, tend, dt, eta, nbody6='nbody6', etar_ratio=1.0, etau
     result['wall_s'] = time.perf_counter() - t0
     with open(os.path.join(rundir, 'nbody6.log')) as fh:
         log = fh.read()
+    # NBODY6's own energy check: DE at each ADJUST is the change of the total
+    # energy (binaries included) over the interval, relative to
+    # max(ZKIN, |E|); their running sum is its ERRTOT (adjust.f)
+    own = [float(x.replace('D', 'E')) for x in
+           re.findall(r'ADJUST:\s+TIME =\s*\S+\s+Q =\s*\S+\s+DE =\s*(\S+)', log)]
+    if own:
+        cum = np.cumsum(own)
+        result['own_dE_max'] = float(np.abs(cum).max())
+        result['own_dE_end'] = float(cum[-1])
+    result['gmin'] = gmin
     if 'CALCULATIONS HALTED' in log:
         result['halted'] = True
     path = os.path.join(rundir, 'OUT3D')
@@ -902,7 +913,8 @@ def check(a, out, units, ic, e0, dt):
         if a.nbody6:
             nres, nsnaps = run_nbody6(out, a.icfile, dt, dt / 2, a.eta_nbody6[-1], a.nbody6,
                                       a.nbody6_etar, a.nbody6_etau,
-                                      a.nbody6_nnbmax, nbody6_kz(a.nbody6_kz))
+                                      a.nbody6_nnbmax, nbody6_kz(a.nbody6_kz),
+                                      a.nbody6_gmin)
             rd = os.path.join(out, 'nbody6_eta%g' % a.eta_nbody6[-1])
             print('   NBODY6 command:  %s   (in %s)' % (nres['command'], rd))
             good &= report(nres['ok'],
@@ -1017,6 +1029,9 @@ def main():
                    help='NBODY6 NNBMAX, its largest neighbour number [3 sqrt(N), 30 to 400]')
     p.add_argument('--nbody6-kz', nargs='+', default=[],
                    help='NBODY6 options to change, as j=value, e.g. 26=0 40=0 [none]')
+    p.add_argument('--nbody6-gmin', type=float, default=1.0e-6,
+                   help='NBODY6 GMIN: KS binaries less perturbed than this are '
+                        'treated as unperturbed [1e-6]')
     p.add_argument('--nbody6-etau', type=float, default=0.2,
                    help="NBODY6 ETAU, its KS accuracy (at most 0.5) [0.2, Aarseth's standard]")
     a = p.parse_args()
@@ -1072,7 +1087,8 @@ def main():
         elif series == 'nbody6':
             result, snaps = run_nbody6(out, a.icfile, a.tend, dt, eta, a.nbody6,
                                        a.nbody6_etar, a.nbody6_etau,
-                                      a.nbody6_nnbmax, nbody6_kz(a.nbody6_kz))
+                                      a.nbody6_nnbmax, nbody6_kz(a.nbody6_kz),
+                                      a.nbody6_gmin)
         else:
             result, snaps = run_hendos(out, a.icfile, a.hermite, a.tend, dt, eta, a.threads,
                                        series)
@@ -1116,6 +1132,11 @@ def main():
                              '(NBIN0), time unit %.4g Myr'
                              % (r['eta'], r['etar'], r['etau'], r['nnbmax'],
                                 r['n_primordial_binaries'], r['time_unit_Myr']))
+                if 'own_dE_max' in r:
+                    notes.append('own dE/E max %.1e end %.1e' % (r['own_dE_max'],
+                                                                  r['own_dE_end']))
+                if r.get('gmin', 1e-6) != 1e-6:
+                    notes.append('GMIN %g' % r['gmin'])
                 if r.get('kz_set'):
                     notes.append('KZ ' + ' '.join('%s=%s' % kv for kv in r['kz_set'].items()))
                 if r.get('bad_snapshots'):
