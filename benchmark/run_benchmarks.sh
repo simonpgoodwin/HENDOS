@@ -84,7 +84,7 @@ REDO=${REDO:-0}       # 1: run again tests that have already finished
 # >>> CHANGE HERE: the tests - name, tend (Myr), HENDOS modes
 QUICK=(  "plummer_eq_1k   2  direct neighbours" )
 # quick_petar: the same Plummer spheres, HENDOS against PeTar (minutes)
-QUICKP=( "plummer_eq_1k:petar   2  direct neighbours | --skip-kira --petar $PETAR --eta-petar 0.2 0.1 0.05" )
+QUICKP=( "plummer_eq_1k:petar   2  direct neighbours | --skip-kira --petar $PETAR --petar-dtsoft auto auto/4 auto/16" )
 STANDARD=( "plummer_eq_1k  10  direct neighbours"
            "plummer_imf_1k 10  direct neighbours"
            "fractal_cool_1k 5  direct neighbours nofew nobin"
@@ -98,11 +98,12 @@ BIG=(      "plummer_eq_16k  1  direct neighbours tree" )
 # HENDOS's time - see README.md), a convergence ensemble, eta 0.02 then 0.01
 MULTH=(    "fractal_mult_1k:hendos        5  direct | --skip-kira --eta-hendos 0.02 --nout 40"
            "fractal_mult_1k:hendos_tight  5  direct | --skip-kira --eta-hendos 0.01 --nout 40" )
-# multiples_petar: the same members with PeTar (PETAR=/path/to/petar), at its
-# default accuracy (--hermite-eta 0.1, AR energy error 1e-8) then tighter
-# (0.05, 1e-10), into results/fractal_mult_1k_s<seed>_petar and _petar_tight
-MULTP=(    "fractal_mult_1k:petar        5  direct | --skip-kira --skip-hendos --petar $PETAR --eta-petar 0.1 --nout 40"
-           "fractal_mult_1k:petar_tight  5  direct | --skip-kira --skip-hendos --petar $PETAR --eta-petar 0.05 --petar-ar-err 1e-10 --nout 40" )
+# multiples_petar: the same members with PeTar (PETAR=/path/to/petar), first
+# with the tree step PeTar chooses itself, then a quarter of it (and its AR
+# integrator tighter, 1e-10), into results/fractal_mult_1k_s<seed>_petar and
+# _petar_tight. PeTar's accuracy is set by its tree step (see bench.py).
+MULTP=(    "fractal_mult_1k:petar        5  direct | --skip-kira --skip-hendos --petar $PETAR --petar-dtsoft auto --nout 40"
+           "fractal_mult_1k:petar_tight  5  direct | --skip-kira --skip-hendos --petar $PETAR --petar-dtsoft auto/4 --petar-ar-err 1e-10 --nout 40" )
 MULT=(     "fractal_mult_1k        5  direct | --eta-hendos 0.02 --eta-kira 0.1 --nout 40"
            "fractal_mult_1k:tight  5  direct | --eta-hendos 0.01 --eta-kira 0.05 --nout 40" )
 

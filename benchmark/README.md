@@ -260,19 +260,38 @@ regularisation, SDAR) is the comparison code instead:
 PETAR=~/petar/bin/petar nohup ./run_benchmarks.sh multiples_petar > multiples_petar.log 2>&1 &
 ```
 (tcsh: `env PETAR=~/petar/bin/petar nohup ./run_benchmarks.sh multiples_petar >& multiples_petar.log &`).
-It runs the same members from the same files: pass 1 at PeTar's default
-accuracy (`--hermite-eta 0.1`, AR energy error 1e-8) into
-`results/fractal_mult_1k_s<seed>_petar/`, pass 2 tighter (0.05 and 1e-10) into
-`..._petar_tight/`, after a check of one output interval against HENDOS. How
-the stars are given to PeTar (`run_petar` in `bench.py`): `petar.init` makes
-its input from a 7-column file (Msun, pc, km/s, with `-v kms2pcmyr`), and
-`petar -u 1` runs in Msun, pc, Myr. PeTar wants its primordial binaries as the
-first 2 n_bin stars, each pair together (`-b n_bin`): the binaries and the
-inner pairs of the triples go first and everything else after; SDAR finds the
-triples itself. `petar_to_hendos_id.txt` in each run's directory maps PeTar's
-ids back to ours, and the snapshots (`data.<i>`) are read with PeTar's own
-Python module and put back in HENDOS id order, in km/s. PeTar removes no
-escapers by default, so every star is kept, as in the other codes.
+It runs the same members from the same files: pass 1 with the tree step
+PeTar chooses itself, into `results/fractal_mult_1k_s<seed>_petar/`; pass 2
+with a quarter of that tree step (and its AR integrator tighter, energy error
+1e-10), into `..._petar_tight/`; after a check of one output interval against
+HENDOS.
+
+Two things about PeTar matter for a fair comparison (found 10 December on
+the quick test):
+- **Its G.** PeTar's own unit set (`-u 1`: Msun, pc, Myr) has a G 4.3e-5
+  smaller than HENDOS's (different constants for the parsec, the year or G).
+  The two codes would then integrate slightly different equations, and an
+  energy measured with HENDOS's G wanders by 4.3e-5 of every change in the
+  potential energy. So PeTar is run with `-u 0 -G` HENDOS's G in
+  pc^3/(Msun Myr^2), and the velocities are converted here (1 km/s =
+  1.0227121650537 pc/Myr).
+- **What sets its accuracy.** Long-range forces come from the tree as kicks
+  once per tree step, and the energy wobbles from one tree step to the next by
+  an amount set by the tree step. Its energy error on the 1k Plummer spheres
+  was 1e-5 whatever `--hermite-eta` (0.2 to 0.05) or the opening angle (0.3 to
+  0.05). So the setting scanned is the tree step (`--petar-dtsoft` in
+  `bench.py`: `auto`, `auto/4`, or Myr); `quick_petar` scans `auto`, `auto/4` and
+  `auto/16`. PeTar's output interval is also made a power of two, as it can
+  stop only after whole tree steps.
+
+How the stars are given to PeTar (`run_petar` in `bench.py`): `petar.init` makes
+its input from a 7-column file (Msun, pc, pc/Myr). PeTar wants its primordial
+binaries as the first 2 n_bin stars, each pair together (`-b n_bin`): the
+binaries and the inner pairs of the triples go first and everything else
+after; SDAR finds the triples itself. `petar_to_hendos_id.txt` in each run's
+directory maps PeTar's ids back to ours, and the snapshots (`data.<n>`) are read
+and put back in HENDOS id order, in km/s. PeTar removes no escapers by
+default, so every star is kept, as in the other codes.
 
 With kira, `multiples` runs in two passes, so that whatever has finished when
 it is stopped is useful:

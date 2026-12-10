@@ -157,13 +157,24 @@ KIRA_STYLE = dict(label='kira', colour='#eb6834', marker='s')
 PETAR_STYLE = dict(label='PeTar', colour='#555555', marker='X')
 
 # PeTar (Wang et al. 2020): tree + Hermite + slow-down AR (SDAR) for
-# multiples. Run with -u 1 (Msun, pc, Myr, pc/Myr). Its 'eta' here is
-# --hermite-eta (PeTar's default 0.1); anything else goes in --petar-opts.
+# multiples.
+# Units: Msun, pc, Myr and pc/Myr, but with HENDOS's G (-u 0 -G ...), not
+#   PeTar's own unit set (-u 1), whose G is 4.3e-5 smaller than HENDOS's: with
+#   it the two codes would integrate slightly different equations, and an
+#   energy measured with HENDOS's G would wander by 4.3e-5 of every change in
+#   the potential energy. Velocities are converted here (km/s * PCMYR_PER_KMS).
+# Accuracy: PeTar's energy error comes mostly from its splitting of the
+#   forces - long-range forces are kicks once per tree step - and it is set by
+#   the tree step (-s), not by --hermite-eta or the opening angle. So the
+#   setting scanned here is the tree step (--petar-dtsoft): 'auto' is PeTar's
+#   own choice, 'auto/4' a quarter of it, or a number in Myr (made a power of
+#   two). --hermite-eta stays at --eta-petar (PeTar's default 0.1).
 # Primordial binaries (-b) must be the first 2 n_bin stars, each pair
 # together: the pairs of every multiple (a triple's inner pair) are put first
 # and the rest after; SDAR finds the triples itself.
-PETAR_CMD = '{petar} -u 1 -b {nbin} -t {tend!r} -o {dt!r} --hermite-eta {eta} -f data {opts} input'
-KMS_PER_PCMYR = 0.977792221  # 1 pc/Myr in km/s
+PETAR_CMD = ('{petar} -u 0 -G {G!r} -b {nbin} -t {tend!r} -o {dt!r} {sopt}--hermite-eta {eta} '
+             '-f data {opts} input')
+PCMYR_PER_KMS = 1.0227121650537077   # 1 km/s in pc/Myr (Julian year, IAU parsec)
 
 # header keys of the last HENDOS snapshot kept in the results (if present)
 HENDOS_KEYS = ('groups_as_one_body', 'binaries_closed', 'binaries_opened',
@@ -253,13 +264,25 @@ def dyadic(x):
     return float(2.0 ** np.floor(np.log2(x * (1.0 + 1e-12))))
 
 
-def run_petar(out, icfile, tend, dt, eta, petar='petar', opts='', threads=1):
-    """One PeTar run from a HENDOS initial conditions file. Returns results and
-    the snapshots (Msun, pc, km/s, Myr; stars in the order of the HENDOS ids)."""
+def petar_tree_step(log):
+    """The tree step PeTar chose, from its log, or None."""
+    try:
+        for line in open(log):
+            if 'Tree time step' in line:
+                return float(line.split('=')[-1])
+    except OSError:
+        pass
+    return None
+
+
+def run_petar(out, icfile, tend, dt, eta, petar='petar', opts='', threads=1, dtsoft='auto'):
+    """One PeTar run from a HENDOS initial conditions file, with the tree step
+    dtsoft ('auto', 'auto/N' or Myr). Returns results and the snapshots (Msun,
+    pc, km/s, Myr; stars in the order of the HENDOS ids)."""
     import resource
     import shutil
     from hendosio import read_snapshot
-    tag = 'petar_eta%g' % eta
+    tag = 'petar_dt%s' % str(dtsoft).replace('/', 'over')
     rundir = os.path.join(out, tag)
     if os.path.isdir(rundir):
         shutil.rmtree(rundir)                    # PeTar appends to old files otherwise
@@ -288,7 +311,7 @@ def run_petar(out, icfile, tend, dt, eta, petar='petar', opts='', threads=1):
     with open(os.path.join(rundir, 'ic.txt'), 'w') as f:
         for k in order:
             f.write('%.16e %.16e %.16e %.16e %.16e %.16e %.16e\n'
-                    % (ic.m[k], *ic.pos[k], *ic.vel[k]))
+                    % (ic.m[k], *ic.pos[k], *(ic.vel[k] * PCMYR_PER_KMS)))
     # PeTar's id (line number) -> HENDOS id
     np.savetxt(os.path.join(rundir, 'petar_to_hendos_id.txt'),
                np.c_[np.arange(1, ic.n + 1), ic.id[order]], fmt='%d',
@@ -298,15 +321,10 @@ def run_petar(out, icfile, tend, dt, eta, petar='petar', opts='', threads=1):
     if not os.path.exists(init):
         init = shutil.which('petar.init') or 'petar.init'
     with open(os.path.join(rundir, 'init.log'), 'w') as flog:
-        _, code = run_timed('%s -f input -v kms2pcmyr ic.txt' % init, cwd=rundir,
+        _, code = run_timed('%s -f input ic.txt' % init, cwd=rundir,
                             stdout=flog, stderr=subprocess.STDOUT)
     dt = dyadic(dt)          # PeTar's snapshots: every power-of-two interval
-    command = PETAR_CMD.format(petar=exe, nbin=nbin, tend=float(tend), dt=float(dt),
-                               eta=float(eta), opts=opts)
-    result = dict(code='PeTar', series='petar', eta=eta, wall_s=0.0, ok=False,
-                  command=command, threads=threads, n_primordial_binaries=nbin)
-    if code != 0:
-        return result, []
+    G = G_PHYS * PCMYR_PER_KMS ** 2           # HENDOS's G in pc^3 / (Msun Myr^2)
     env = dict(os.environ, OMP_NUM_THREADS=str(threads), OMP_STACKSIZE='128M')
 
     def unlimit():
@@ -315,6 +333,35 @@ def run_petar(out, icfile, tend, dt, eta, petar='petar', opts='', threads=1):
                                (resource.RLIM_INFINITY, resource.RLIM_INFINITY))
         except (ValueError, OSError):
             pass
+    # the tree step
+    auto = None
+    if str(dtsoft).startswith('auto'):
+        # PeTar's own choice: a run of no length prints it
+        probe = PETAR_CMD.format(petar=exe, G=G, nbin=nbin, tend=0.0, dt=float(dt), sopt='',
+                                 eta=float(eta), opts=opts)
+        os.makedirs(os.path.join(rundir, 'probe'), exist_ok=True)
+        shutil.copy(os.path.join(rundir, 'input'), os.path.join(rundir, 'probe', 'input'))
+        with open(os.path.join(rundir, 'probe', 'petar.log'), 'w') as flog:
+            subprocess.run(shlex.split(probe), cwd=os.path.join(rundir, 'probe'), stdout=flog,
+                           stderr=subprocess.STDOUT, env=env, preexec_fn=unlimit,
+                           timeout=600)
+        auto = petar_tree_step(os.path.join(rundir, 'probe', 'petar.log'))
+        if auto is None:
+            print('   (could not find PeTar\'s own tree step; see %s/probe/petar.log)' % rundir)
+            if dtsoft != 'auto':
+                code = 1
+        fac = float(str(dtsoft).split('/')[1]) if '/' in str(dtsoft) else 1.0
+        step = None if (auto is None or dtsoft == 'auto') else dyadic(auto / fac)
+    else:
+        step = dyadic(float(dtsoft))
+    sopt = '' if step is None else '-s %r ' % float(step)
+    command = PETAR_CMD.format(petar=exe, G=G, nbin=nbin, tend=float(tend), dt=float(dt),
+                               sopt=sopt, eta=float(eta), opts=opts)
+    result = dict(code='PeTar', series='petar', eta=float(step or auto or 0.0), wall_s=0.0,
+                  ok=False, command=command, threads=threads, n_primordial_binaries=nbin,
+                  dtsoft_asked=str(dtsoft), dtsoft_auto=auto, hermite_eta=float(eta))
+    if code != 0:
+        return result, []
     t0 = time.perf_counter()
     with open(os.path.join(rundir, 'petar.log'), 'w') as flog:
         code = subprocess.run(shlex.split(command), cwd=rundir, stdout=flog,
@@ -373,7 +420,7 @@ def read_petar_snapshots(rundir, exe, hendos_id):
         hid = hendos_id[pid[real] - 1]
         k = np.argsort(hid)
         snaps.append(DynSnapshot(t, hid[k], np.asarray(m)[real][k], np.asarray(pos)[real][k],
-                                 np.asarray(vel)[real][k] * KMS_PER_PCMYR))
+                                 np.asarray(vel)[real][k] / PCMYR_PER_KMS))
     return snaps
 
 
@@ -501,7 +548,8 @@ def make_plots(out, results, curves, title):
             best = (i == 0)
             ax.plot(t, rh, color=st['colour'], lw=2 if best else 0.9,
                     alpha=1.0 if best else 0.55,
-                    label=('%s (eta=%s)' % (st['label'], ', '.join('%g' % k[1] for k in runs))
+                    label=('%s (%s=%s)' % (st['label'], 'tree step' if series == 'petar' else 'eta',
+                                           ', '.join('%g' % k[1] for k in runs))
                            if best else None))
             if best:
                 ax.annotate('  ' + st['label'], (t[-1], rh[-1]), color=TEXT2, va='center',
@@ -566,10 +614,10 @@ def check(a, out, units, ic, e0, dt):
         good &= report(abs(e1 - e0) < 1e-3 * abs(e0),
                        'HENDOS energy error %.2e (should be small)' % (abs(e1 - e0) / abs(e0)))
         if a.petar:
-            pres, psnaps = run_petar(out, a.icfile, dt, dt / 2, a.eta_petar[-1], a.petar,
-                                     a.petar_opts, a.threads)
+            pres, psnaps = run_petar(out, a.icfile, dt, dt / 2, a.eta_petar[0], a.petar,
+                                     a.petar_opts, a.threads, a.petar_dtsoft[-1])
             print('   PeTar command:  %s' % pres['command'])
-            rd = os.path.join(out, 'petar_eta%g' % a.eta_petar[-1])
+            rd = os.path.join(out, 'petar_dt%s' % str(a.petar_dtsoft[-1]).replace('/', 'over'))
             good &= report(pres['ok'] and len(psnaps) > 0,
                            'PeTar ran and wrote snapshots that could be read (%d; logs: %s)'
                            % (len(psnaps), rd))
@@ -629,7 +677,10 @@ def main():
     p.add_argument('--petar', default=None,
                    help='the PeTar executable: run PeTar too [not run]')
     p.add_argument('--eta-petar', type=float, nargs='+', default=[0.1],
-                   help='PeTar --hermite-eta values to run [0.1]')
+                   help="PeTar's --hermite-eta (the first value) [0.1]")
+    p.add_argument('--petar-dtsoft', nargs='+', default=['auto'],
+                   help="PeTar tree steps to run: 'auto' (PeTar's own), 'auto/N', or Myr "
+                        "(made a power of two). This sets PeTar's accuracy [auto]")
     p.add_argument('--petar-ar-err', type=float, default=None,
                    help="PeTar's --energy-err-ar, the accuracy of its AR integrator [PeTar's "
                         "default, 1e-8]")
@@ -671,15 +722,18 @@ def main():
     if not a.skip_kira:
         jobs += [('kira', eta) for eta in a.eta_kira]
     if a.petar:
-        jobs += [('petar', eta) for eta in a.eta_petar]
+        jobs += [('petar', ds) for ds in a.petar_dtsoft]
     for series, eta in jobs:
         label = series_style(series)['label']
-        print('running %s with eta = %g ...' % (label, eta), flush=True)
+        if series == 'petar':
+            print('running PeTar with tree step %s ...' % eta, flush=True)
+        else:
+            print('running %s with eta = %g ...' % (label, eta), flush=True)
         if series == 'kira':
             result, snaps = run_kira(out, units, a.tend, dt, eta, a.kira)
         elif series == 'petar':
-            result, snaps = run_petar(out, a.icfile, a.tend, dt, eta, a.petar, a.petar_opts,
-                                      a.threads)
+            result, snaps = run_petar(out, a.icfile, a.tend, dt, a.eta_petar[0], a.petar,
+                                      a.petar_opts, a.threads, dtsoft=eta)
         else:
             result, snaps = run_hendos(out, a.icfile, a.hermite, a.tend, dt, eta, a.threads,
                                        series)
@@ -688,7 +742,8 @@ def main():
         if result['ok']:
             print('   %.2f s, largest energy error %.2e' % (result['wall_s'],
                                                           result['energy_error']))
-            curves[(series, eta)] = half_mass_curve(snaps)
+            # keyed by the number in the table's eta column (PeTar: its tree step)
+            curves[(series, result['eta'])] = half_mass_curve(snaps)
         else:
             print('   FAILED - see the log in %s' % out)
 
@@ -698,7 +753,7 @@ def main():
     if ecl0 is not None:
         title += '   (dE relative to the cluster\'s own energy; see notes for |dE/E| of the total)'
     lines = [title, '',
-             '%-19s %7s %10s %13s %13s %10s  %s' % ('run', 'eta', 'wall (s)', 'max |dE/E|',
+             '%-19s %9s %10s %13s %13s %10s  %s' % ('run', 'eta', 'wall (s)', 'max |dE/E|',
                                                     'end |dE/E|', 'end (Myr)', 'notes')]
     for r in results:
         label = series_style(r['series'])['label']
@@ -711,8 +766,12 @@ def main():
             if 'energy_error_total' in r:
                 notes.append('total max |dE/E| %.1e' % r['energy_error_total'])
             if r['code'] == 'PeTar':
-                notes.append('%d thread(s), %d primordial pairs (-b)'
-                             % (r['threads'], r['n_primordial_binaries']))
+                notes.append('tree step %s = %.4g Myr (PeTar\'s own %s), hermite-eta %g, '
+                             '%d thread(s), %d primordial pairs (-b)'
+                             % (r.get('dtsoft_asked', '?'), r['eta'],
+                                '%.4g' % r['dtsoft_auto'] if r.get('dtsoft_auto') else '-',
+                                r.get('hermite_eta', 0.1), r['threads'],
+                                r['n_primordial_binaries']))
             if r['code'] == 'HENDOS':
                 notes.append('%d thread(s)' % r['threads'])
                 if r.get('etap'):
@@ -724,11 +783,11 @@ def main():
                 if 'few_body_groups_formed' in r:
                     notes.append('regularised %d, frozen %d' % (r['few_body_groups_formed'],
                                                             r.get('triples_frozen', 0)))
-            lines.append('%-19s %7g %10.2f %13.3e %13.3e %10.4f  %s'
+            lines.append('%-19s %9.4g %10.2f %13.3e %13.3e %10.4f  %s'
                          % (label, r['eta'], r['wall_s'], r['energy_error'],
                             r['energy_error_end'], r['t_end_Myr'], ', '.join(notes)))
         else:
-            lines.append('%-19s %7g %10s %13s %13s %10s  FAILED'
+            lines.append('%-19s %9.4g %10s %13s %13s %10s  FAILED'
                          % (label, r['eta'], '-', '-', '-', '-'))
     text = '\n'.join(lines)
     with open(os.path.join(out, 'results.txt'), 'w') as f:
