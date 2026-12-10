@@ -1,9 +1,10 @@
-# Benchmarking HENDOS against PeTar and Starlab's kira
+# Benchmarking HENDOS against PeTar, NBODY6 and Starlab's kira
 
 Runs the same stars through HENDOS and another code and compares how long each
 takes to reach a given accuracy, and whether they get the same answers. The
-other code is PeTar (Wang et al. 2020; tree, Hermite and slow-down AR) or
-Starlab's kira. kira is fine for smooth clusters but cannot do cool fractals
+other code is PeTar (Wang et al. 2020; tree, Hermite and slow-down AR),
+Aarseth's NBODY6 (Hermite, Ahmad-Cohen neighbours, KS, chain and merger
+regularisation: the closest relative of HENDOS) or Starlab's kira. kira is fine for smooth clusters but cannot do cool fractals
 with primordial binaries and triples (see "The multiples test"), so PeTar is
 the comparison for what HENDOS is for. HENDOS can do the same problem in
 several ways (direct sums, the neighbour scheme, the tree, with or without
@@ -17,12 +18,14 @@ change this in the same edit.**
 |---|---|
 | `run_benchmarks.sh` | **start here**: builds everything, makes the stars, checks the other code against HENDOS, runs the whole set of tests |
 | `ics/*.nml` | the initial conditions of the tests, for `makeics` |
-| `bench.py` | runs the codes (HENDOS, and kira and/or PeTar) on one set of stars, times them, measures the energy errors, makes the table and plots |
+| `bench.py` | runs the codes (HENDOS, and kira, PeTar and/or NBODY6) on one set of stars, times them, measures the energy errors, makes the table and plots |
+| `nbody6_patch.py` | makes a copy of your NBODY6 that writes full-precision snapshots (OUT3D), which `bench.py` needs |
 | `starlabio.py` | converts a HENDOS file to Starlab's `dyn` format, and reads `dyn` files (kira output) |
 
 Needs Python 3 with `numpy` and `matplotlib`, the `analysis` directory next to
 this one, a C compiler with OpenMP and gfortran (to build `hermite` and
-`makeics`), and PeTar (with its `petar.init` beside it) or Starlab's `kira`.
+`makeics`), and PeTar (with its `petar.init` beside it), NBODY6 (patched; see
+"NBODY6") or Starlab's `kira`.
 
 ## The quick way
 In bash; in tcsh write `env PETAR=... ./run_benchmarks.sh ...` and `>&` for
@@ -33,6 +36,10 @@ PETAR=/path/to/petar ./run_benchmarks.sh quick_petar
                                  one small test against PeTar (a few minutes)
 PETAR=/path/to/petar ./run_benchmarks.sh multiples_petar
                                  cool fractals with primordial multiples, PeTar (days)
+NBODY6=/path/to/nbody6_bench/Ncode/nbody6 ./run_benchmarks.sh quick_nbody6
+                                 one small test against NBODY6 (a few minutes)
+NBODY6=/path/to/nbody6_bench/Ncode/nbody6 ./run_benchmarks.sh multiples_nbody6
+                                 cool fractals with primordial multiples, NBODY6 (days)
 ./run_benchmarks.sh multiples_hendos
                                  the same with HENDOS alone (days)
 KIRA=/path/to/kira, with:
@@ -324,6 +331,74 @@ multiples, escapers and energy through the collapse - is done afterwards from
 the snapshots, which are all kept (kira's in `kira_eta*.dyn`, HENDOS's in
 `hendos_direct_eta*/data/`); bring them back with the `.systems` and
 `.orbits` files of the initial conditions (`run/data/bench_fractal_mult_1k_s*`).
+
+## NBODY6
+
+Classic NBODY6 (Aarseth 1999, 2003; the version in `nbody6.tar.gz`, not
+NBODY6++, whose README says it is inefficient below about 50k-100k stars).
+It is the code closest to HENDOS: Hermite with block steps, the Ahmad-Cohen
+neighbour scheme, KS regularisation of binaries, chain regularisation of
+small groups and stable hierarchies merged. So it is the natural yardstick
+for HENDOS's neighbour mode and its groups.
+
+**First make a patched copy and build it** (your own NBODY6 is not touched;
+tcsh):
+```
+set D = /local/spg/backed_up_on_astro3
+cd $D/hendos/HENDOS/benchmark
+python3 nbody6_patch.py $D/nbody6 $D/nbody6_bench
+cd $D/nbody6_bench/Ncode
+make >& make.log
+```
+NBODY6's snapshot file OUT3 is single precision, which knows a position of
+1 pc only to about 1e-7 pc - a 10 au binary's separation (5e-5 pc) would then
+be wrong by a few parts in a thousand, and its binding energy with it. The
+patch makes OUT3's arrays double precision and writes every star, with all KS
+pairs, hierarchies and chain members resolved, to a text file OUT3D at full
+precision (N-body units), the chain members again under their own names.
+Only `output.f` and `Nchain/chdata.f` change; the script stops without doing
+anything if they are not as expected.
+
+Then
+```
+env NBODY6=$D/nbody6_bench/Ncode/nbody6 ./run_benchmarks.sh quick_nbody6
+env NBODY6=$D/nbody6_bench/Ncode/nbody6 nohup ./run_benchmarks.sh multiples_nbody6 >& multiples_nbody6.log &
+```
+`quick_nbody6` scans ETAI = 0.04, 0.02, 0.01 on the 1k Plummer spheres;
+`multiples_nbody6` runs the multiples members at ETAI = 0.02 and 0.01, into
+`results/fractal_mult_1k_s<seed>_nbody6/`, after the check of one output
+interval against HENDOS.
+
+How the stars are given to NBODY6 (`run_nbody6` in `bench.py`):
+- **Unscaled** (`KZ(22) = 3`): the stars are written to `fort.10` already in
+  N-body units (G = 1, total mass 1), so NBODY6 does not rescale them to its
+  standard energy. The length unit is near the virial radius of the systems
+  as points, nudged so that the time unit is a power of two in Myr (then a
+  power-of-two output interval in Myr is one in N-body units, and the output
+  times are hit exactly). The centre of mass is put at rest at the origin and
+  put back on reading. `units.json` in the run directory has the units.
+- **Primordial binaries**: as for PeTar, the binaries and the inner pairs of
+  the triples go first (`NBIN0` pairs, `KZ(8) = 2`: in the data, no
+  `BINPOP`); NBODY6 regularises those closer than RMIN at the start and
+  finds the rest, and the triples, itself.
+- **Accuracy**: ETAI is the setting scanned (`--eta-nbody6`, at most 0.08);
+  ETAR = ETAI (`--nbody6-etar`, a multiple), ETAU = 0.2 (`--nbody6-etau`).
+  The energy tolerance QE is 1, so NBODY6 never halts or changes its etas
+  (`KZ(17) = 0`); its errors are measured here, from the snapshots, as for
+  the others.
+- **The rest**: no tidal field, no stellar evolution, no escaper removal, no
+  c.m. correction, no growing output intervals; triples, quads, chains and
+  mergers on (`KZ(15) = 2`, `KZ(30) = 1`), slow-down of KS binaries
+  (`KZ(26) = 2`) and RMIN, DTMIN updated (`KZ(16) = 1`) as in Aarseth's
+  standard input. All the options are in `nbody6_input` in `bench.py`, at its
+  `>>> CHANGE HERE`; `nbody6.inp` in each run directory is the input used.
+- `nbody6_to_hendos_id.txt` maps NBODY6's names back to ours. A snapshot in
+  which not every star is found once is skipped and counted (the table says
+  so).
+
+These were tested here only with a stand-in for NBODY6 (no Fortran compiler
+in that workspace), which reads the input as `input.f`, `data.f` and
+`scale.f` do and checks it as `VERIFY` does; the first real run is the check.
 
 ## A fair set of tests
 - An equal-mass Plummer sphere (`imf = 'equal'`) at N = 1000, 4000 and 16000

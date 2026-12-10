@@ -1,7 +1,8 @@
 """
 HENDOS - HErmite N-body Dynamics Of Systems
-Benchmark HENDOS against PeTar (--petar) and/or Starlab's kira on the same
-initial conditions (kira unless --skip-kira; HENDOS unless --skip-hendos).
+Benchmark HENDOS against PeTar (--petar), NBODY6 (--nbody6) and/or Starlab's
+kira on the same initial conditions (kira unless --skip-kira; HENDOS unless
+--skip-hendos). NBODY6 must be a copy patched by nbody6_patch.py.
 
     python bench.py <HENDOS ic file> --tend 5 [options]
 
@@ -41,6 +42,8 @@ Everything goes in a new directory (--out, default bench_<ic file name>):
     ic.dyn, ic.dyn.units.json     the stars in Starlab format and the units
     kira_eta<..>.dyn / .log       kira output and log for each run
     hendos_<mode>_eta<..>/        HENDOS parameter file, log and snapshots
+    petar_dt<..>/                 PeTar input, log and snapshots
+    nbody6_eta<..>/               NBODY6 input (nbody6.inp, fort.10), log, OUT3D
     results.txt, results.json     the table
     bench_time_error.png          wall-clock time against energy error
     bench_halfmass.png            half-mass radius against time
@@ -155,6 +158,7 @@ ETAR_OVER_ETA = 0.25   # 0.5 left the neighbour runs 40x worse than direct on a 
 ETAP_OVER_ETA = 5.0
 KIRA_STYLE = dict(label='kira', colour='#eb6834', marker='s')
 PETAR_STYLE = dict(label='PeTar', colour='#555555', marker='X')
+NBODY6_STYLE = dict(label='NBODY6', colour='#8a5a00', marker='h')
 
 # PeTar (Wang et al. 2020): tree + Hermite + slow-down AR (SDAR) for
 # multiples.
@@ -175,6 +179,23 @@ PETAR_STYLE = dict(label='PeTar', colour='#555555', marker='X')
 PETAR_CMD = ('{petar} -u 0 -G {G!r} -b {nbin} -t {tend!r} -o {dt!r} {sopt}--hermite-eta {eta} '
              '-f data {opts} input')
 PCMYR_PER_KMS = 1.0227121650537077   # 1 km/s in pc/Myr (Julian year, IAU parsec)
+
+# NBODY6 (Aarseth 1999, 2003): Hermite + Ahmad-Cohen neighbours + KS, chain
+# and hierarchical (merger) regularisation - the closest relative of HENDOS.
+# It must be a copy patched by nbody6_patch.py, which writes full-precision
+# snapshots (OUT3D); the usual OUT3 is single precision, too coarse for
+# binaries.
+# Units: N-body units (G = 1, total mass 1) made here: the length is near the
+#   virial radius of the systems as points, nudged so that the time unit is
+#   a power of two in Myr - then a power-of-two output interval in Myr is one
+#   in N-body units too. The stars go in on fort.10 unscaled (KZ(22) = 3).
+# Accuracy: ETAI = eta (the value scanned), ETAR = eta * --nbody6-etar
+#   (default 1), ETAU (KS) --nbody6-etau (default 0.2, Aarseth's standard).
+# Primordial binaries: the pairs of every multiple first (NBIN0 of them, as
+#   for PeTar); NBODY6 regularises them at the start and finds the triples
+#   itself.
+# The options (KZ) and the other input lines are in nbody6_input below.
+NBODY6_CMD = '{nbody6}'          # reads the input on standard input, in its run directory
 
 # header keys of the last HENDOS snapshot kept in the results (if present)
 HENDOS_KEYS = ('groups_as_one_body', 'binaries_closed', 'binaries_opened',
@@ -275,20 +296,11 @@ def petar_tree_step(log):
     return None
 
 
-def run_petar(out, icfile, tend, dt, eta, petar='petar', opts='', threads=1, dtsoft='auto'):
-    """One PeTar run from a HENDOS initial conditions file, with the tree step
-    dtsoft ('auto', 'auto/N' or Myr). Returns results and the snapshots (Msun,
-    pc, km/s, Myr; stars in the order of the HENDOS ids)."""
-    import resource
-    import shutil
-    from hendosio import read_snapshot
-    tag = 'petar_dt%s' % str(dtsoft).replace('/', 'over')
-    rundir = os.path.join(out, tag)
-    if os.path.isdir(rundir):
-        shutil.rmtree(rundir)                    # PeTar appends to old files otherwise
-    os.makedirs(rundir)
-    ic = read_snapshot(icfile)
-    # the pairs first: in every system of 2 or more, its places 1 and 2
+def pairs_first(ic, icfile):
+    """An order of the stars with the pairs first - places 1 and 2 of every
+    system of 2 or more, from <icfile>.systems - and the rest after, as
+    PeTar (-b) and NBODY6 (NBIN0) want primordial binaries. Returns the
+    order (indices into ic) and the number of pairs."""
     order, nbin = [], 0
     path = icfile + '.systems'
     if os.path.exists(path):
@@ -303,11 +315,26 @@ def run_petar(out, icfile, tend, dt, eta, petar='petar', opts='', threads=1, dts
             if 1 in members[sy] and 2 in members[sy]:
                 order += [members[sy][1], members[sy][2]]
                 nbin += 1
-        rest = sorted(set(range(ic.n)) - set(order))
-        order += rest
+        order += sorted(set(range(ic.n)) - set(order))
     else:
         order = list(range(ic.n))
-    order = np.array(order)
+    return np.array(order), nbin
+
+
+def run_petar(out, icfile, tend, dt, eta, petar='petar', opts='', threads=1, dtsoft='auto'):
+    """One PeTar run from a HENDOS initial conditions file, with the tree step
+    dtsoft ('auto', 'auto/N' or Myr). Returns results and the snapshots (Msun,
+    pc, km/s, Myr; stars in the order of the HENDOS ids)."""
+    import resource
+    import shutil
+    from hendosio import read_snapshot
+    tag = 'petar_dt%s' % str(dtsoft).replace('/', 'over')
+    rundir = os.path.join(out, tag)
+    if os.path.isdir(rundir):
+        shutil.rmtree(rundir)                    # PeTar appends to old files otherwise
+    os.makedirs(rundir)
+    ic = read_snapshot(icfile)
+    order, nbin = pairs_first(ic, icfile)
     with open(os.path.join(rundir, 'ic.txt'), 'w') as f:
         for k in order:
             f.write('%.16e %.16e %.16e %.16e %.16e %.16e %.16e\n'
@@ -424,6 +451,211 @@ def read_petar_snapshots(rundir, exe, hendos_id):
     return snaps
 
 
+def nbody6_units(m, pos, systems):
+    """N-body units for NBODY6 (G = 1, total mass 1): the length near the
+    virial radius of the systems as points (of the stars if there are no
+    systems), nudged so that the time unit is a power of two in Myr.
+    Returns a dict: mass (Msun), length (pc), time (Myr), velocity (km/s),
+    and rvir (pc), the virial radius it started from."""
+    mtot = float(m.sum())
+    if systems is not None:
+        ms, ps, _ = system_points(m, pos, np.zeros_like(pos), systems)
+    else:
+        ms, ps = m, pos
+    w = -potential_energy(ms, ps, G_PHYS)              # Msun (km/s)^2
+    rvir = G_PHYS * mtot ** 2 / (2.0 * w)
+    gm = G_PHYS * PCMYR_PER_KMS ** 2 * mtot            # pc^3 / Myr^2
+    tunit = 2.0 ** round(np.log2(np.sqrt(rvir ** 3 / gm)))
+    length = (gm * tunit ** 2) ** (1.0 / 3.0)
+    return dict(mass=mtot, length=length, time=tunit,
+                velocity=length / tunit / PCMYR_PER_KMS, rvir=rvir)
+
+
+def nbody6_input(n, nbin, etai, etar, etau, deltat, tcrit, rbar, zmbar, q, mmax, mmin,
+                 nnbmax, rmin, dtmin, smax):
+    """NBODY6's input (standard input), for stars read unscaled from
+    fort.10. The lines and options are those of Ncode/input.f, data.f and
+    scale.f of the NBODY6 version this was written against (Aarseth's
+    Docs/input for the rest)."""
+    kz = [0] * 51                          # kz[j] = KZ(j); kz[0] unused
+    # >>> CHANGE HERE: NBODY6's options
+    kz[3] = 1      # snapshots at every output (OUT3, and OUT3D with the patch)
+    kz[7] = 1      # half-mass radius (RSCALE) at output
+    kz[8] = 2      # primordial binaries are in the data (no BINPOP), regularised at start
+    kz[15] = 2     # triples, quads, chains and mergers of stable hierarchies
+    kz[16] = 1     # RMIN, DTMIN and ECLOSE updated as the cluster evolves
+    kz[21] = 1     # extra output
+    kz[22] = 3     # m, x, v read from fort.10 and NOT scaled
+    kz[26] = 2     # slow-down of weakly perturbed KS binaries and in the chain
+    kz[30] = 1     # chain regularisation
+    kz[38] = 1     # force polynomial corrections
+    kz[40] = 3     # neighbour number control
+    # off on purpose: 2 (restarts), 14 (no tidal field), 17 (eta must stay
+    # as given), 19 (no stellar evolution), 23 (no escaper removal),
+    # 31 (no c.m. correction), 32 (no growing output intervals), 35 (no time offset)
+    f = lambda x: repr(float(x))
+    lines = ['1 1.0E+06',                                         # KSTART TCOMP
+             '%d 1 10 10000 %d 1' % (n, nnbmax),                  # N NFIX NCRIT NRAND NNBMAX NRUN
+             ' '.join(f(x) for x in (etai, etar, 0.3, deltat, deltat, tcrit, 1.0,
+                                     rbar, zmbar)),
+             # ETAI ETAR RS0 DTADJ DELTAT TCRIT QE RBAR ZMBAR (QE 1: never halts)
+             ]
+    for row in range(5):
+        lines.append(' '.join('%d' % kz[j] for j in range(1 + 10 * row, 11 + 10 * row)))
+    lines += [' '.join(f(x) for x in (dtmin, rmin, etau, 1.0, 1.0e-6, 1.0e-3)),
+              # DTMIN RMIN ETAU ECLOSE GMIN GMAX
+              '2.3 %s %s %d 0 0.02 0.0 %s' % (f(mmax), f(mmin), nbin, f(deltat)),
+              # ALPHAS BODY1 BODYN NBIN0 NHI0 ZMET EPOCH0 DTPLOT
+              '%s 0.0 0.0 10.0 %s' % (f(q), f(smax))]
+    # Q VXROT VZROT RTIDE SMAX
+    return '\n'.join(lines) + '\n'
+
+
+def run_nbody6(out, icfile, tend, dt, eta, nbody6='nbody6', etar_ratio=1.0, etau=0.2):
+    """One NBODY6 run (a copy patched by nbody6_patch.py) from a HENDOS
+    initial conditions file, with ETAI = eta. Returns results and the
+    snapshots (Msun, pc, km/s, Myr; stars in the order of the HENDOS ids)."""
+    import resource
+    import shutil
+    from hendosio import read_snapshot
+    rundir = os.path.join(out, 'nbody6_eta%g' % eta)
+    if os.path.isdir(rundir):
+        shutil.rmtree(rundir)                    # NBODY6 opens OUT3 as a new file
+    os.makedirs(rundir)
+    ic = read_snapshot(icfile)
+    order, nbin = pairs_first(ic, icfile)
+    m, pos, vel = ic.m[order], ic.pos[order], ic.vel[order]
+    systems = read_systems(icfile, ic.id[order])
+    # centre of mass at rest at the origin (NBODY6 does this too); put back on reading
+    mtot = m.sum()
+    rcm = (m[:, None] * pos).sum(0) / mtot
+    vcm = (m[:, None] * vel).sum(0) / mtot
+    pos, vel = pos - rcm, vel - vcm
+    u = nbody6_units(m, pos, systems)
+    mn, xn, vn = m / u['mass'], pos / u['length'], vel / u['velocity']
+    with open(os.path.join(rundir, 'fort.10'), 'w') as fh:
+        for k in range(ic.n):
+            fh.write('%.16e %.16e %.16e %.16e %.16e %.16e %.16e\n' % (mn[k], *xn[k], *vn[k]))
+    np.savetxt(os.path.join(rundir, 'nbody6_to_hendos_id.txt'),
+               np.c_[np.arange(1, ic.n + 1), ic.id[order]], fmt='%d',
+               header='nbody6_name hendos_id')
+    # Q only sets NBODY6's starting energy E0 (crossing time, diagnostics):
+    # chosen so that E0 is the cluster's own energy, not the binaries'
+    pot = -potential_energy(mn, xn, 1.0)
+    if systems is not None:
+        ecl = cluster_energy(m, pos, vel, systems) / (G_PHYS * u['mass'] ** 2 / u['length'])
+    else:
+        ecl = kinetic_energy(mn, vn) - pot
+    q = 1.0 + ecl / pot
+    if not 0.0 < q < 1.0:
+        q = 0.5
+    dt = dyadic(dt)                       # a power of two in Myr, so also in N-body units
+    nout = int(np.ceil(tend / dt - 1e-9))
+    deltat = dt / u['time']
+    tcrit = (nout + 0.5) * deltat         # NBODY6 stops at the first output past TCRIT - DTADJ
+    rmin = 2.0 / ic.n                     # Aarseth's 4 RSCALE / N, RSCALE about 1/2
+    dtmin = 0.04 * np.sqrt(eta / 0.02) * np.sqrt(rmin ** 3 * ic.n)
+    nnbmax = int(min(400, max(30, 3.0 * np.sqrt(ic.n))))
+    smax = min(0.125, dyadic(deltat))
+    etar = eta * etar_ratio
+    text = nbody6_input(ic.n, nbin, eta, etar, etau, deltat, tcrit, u['length'],
+                        u['mass'] / ic.n, q, m.max(), m.min(), nnbmax, rmin, dtmin, smax)
+    with open(os.path.join(rundir, 'nbody6.inp'), 'w') as fh:
+        fh.write(text)
+    with open(os.path.join(rundir, 'units.json'), 'w') as fh:
+        json.dump(dict(u, rcm_pc=rcm.tolist(), vcm_kms=vcm.tolist(), q=q,
+                       deltat_nbody=deltat, tcrit_nbody=tcrit), fh, indent=1)
+    exe = shutil.which(nbody6) or os.path.abspath(nbody6)
+    command = NBODY6_CMD.format(nbody6=exe) + ' < nbody6.inp'
+    result = dict(code='NBODY6', series='nbody6', eta=float(eta), etar=float(etar),
+                  etau=float(etau), wall_s=0.0, ok=False, command=command,
+                  n_primordial_binaries=nbin, nnbmax=nnbmax, threads=1,
+                  time_unit_Myr=u['time'], length_unit_pc=u['length'])
+
+    def unlimit():
+        try:
+            resource.setrlimit(resource.RLIMIT_STACK,
+                               (resource.RLIM_INFINITY, resource.RLIM_INFINITY))
+        except (ValueError, OSError):
+            pass
+    t0 = time.perf_counter()
+    with open(os.path.join(rundir, 'nbody6.inp')) as fin, \
+            open(os.path.join(rundir, 'nbody6.log'), 'w') as flog:
+        try:
+            code = subprocess.run(shlex.split(NBODY6_CMD.format(nbody6=exe)), cwd=rundir,
+                                  stdin=fin, stdout=flog, stderr=subprocess.STDOUT,
+                                  preexec_fn=unlimit).returncode
+        except OSError as err:
+            flog.write('could not run %s: %s\n' % (exe, err))
+            code = 1
+    result['wall_s'] = time.perf_counter() - t0
+    with open(os.path.join(rundir, 'nbody6.log')) as fh:
+        log = fh.read()
+    if 'CALCULATIONS HALTED' in log:
+        result['halted'] = True
+    path = os.path.join(rundir, 'OUT3D')
+    snaps, bad = [], 0
+    if os.path.exists(path):
+        snaps, bad = read_nbody6_snapshots(path, ic.n, ic.id[order], u, rcm, vcm)
+    elif code == 0:
+        print('   NBODY6 wrote no OUT3D: is it the copy patched by nbody6_patch.py?')
+    result['bad_snapshots'] = bad
+    result['ok'] = (code == 0 and len(snaps) > 0)
+    return result, snaps
+
+
+def read_nbody6_snapshots(path, n, hendos_id, u, rcm, vcm):
+    """The snapshots in OUT3D (from a NBODY6 patched by nbody6_patch.py), in
+    Msun, pc, km/s, Myr with the stars in HENDOS id order. Every star (NAME
+    1 to n) must be there once with its mass; the chain members, written
+    again under their own names, replace what is in their slots. A snapshot
+    without every star is skipped and counted. Returns (snapshots, number
+    skipped)."""
+    from starlabio import DynSnapshot
+    blocks, cur = [], None
+    with open(path) as fh:
+        for line in fh:
+            if line.startswith('# T'):
+                w = line.split()
+                cur = dict(t=float(w[4]), rows=[], chain=[])
+                blocks.append(cur)
+                target = cur['rows']
+            elif line.startswith('# CHAIN'):
+                target = cur['chain']
+            elif line.strip() and cur is not None:
+                target.append(line)
+    snaps, bad, said = [], 0, False
+    for b in blocks:
+        rows = np.loadtxt(b['rows'], ndmin=2) if b['rows'] else np.zeros((0, 8))
+        name = rows[:, 0].astype(int)
+        keep = (name >= 1) & (name <= n) & (rows[:, 1] > 0.0)
+        data = np.full((n, 7), np.nan)
+        counts = np.bincount(name[keep] - 1, minlength=n)
+        data[name[keep] - 1] = rows[keep, 1:]
+        if b['chain']:
+            ch = np.loadtxt(b['chain'], ndmin=2)
+            cname = ch[:, 0].astype(int)
+            ok = (cname >= 1) & (cname <= n)
+            data[cname[ok] - 1] = ch[ok, 1:]
+            counts[cname[ok] - 1] = 1
+        missing = np.isnan(data[:, 0]).sum()
+        twice = int((counts > 1).sum())
+        if missing or twice:
+            bad += 1
+            if not said:
+                print('   NBODY6 snapshot at T = %g (N-body) skipped: %d stars missing, %d '
+                      'twice (further ones are only counted)' % (b['t'], missing, twice))
+                said = True
+            continue
+        t = b['t'] * u['time']
+        m = data[:, 0] * u['mass']
+        pos = data[:, 1:4] * u['length'] + rcm + vcm * PCMYR_PER_KMS * t
+        vel = data[:, 4:7] * u['velocity'] + vcm
+        k = np.argsort(hendos_id)
+        snaps.append(DynSnapshot(t, hendos_id[k], m[k], pos[k], vel[k]))
+    return snaps, bad
+
+
 def read_systems(icfile, ids):
     """The system number of each star of an initial conditions file with
     multiples (the file <icfile>.systems written by addmultiples.py), in
@@ -480,6 +712,8 @@ def series_style(series):
         return KIRA_STYLE
     if series == 'petar':
         return PETAR_STYLE
+    if series == 'nbody6':
+        return NBODY6_STYLE
     return HENDOS_MODES[series]
 
 
@@ -577,8 +811,8 @@ def check(a, out, units, ic, e0, dt):
         print('   %s  %s' % ('ok  ' if ok else 'FAIL', text))
         return ok
 
-    if a.petar:
-        dt = dyadic(dt)      # a time PeTar can stop at (see dyadic)
+    if a.petar or a.nbody6:
+        dt = dyadic(dt)      # a time PeTar can stop at (see dyadic), and NBODY6 likes
     print('\nCHECK: one output interval (%.4g Myr) with each code' % dt)
     ksnaps = []
     cname = 'kira'
@@ -632,6 +866,53 @@ def check(a, out, units, ic, e0, dt):
                                % (abs(ep - e0) / abs(e0)))
                 ksnaps = psnaps
                 cname = 'PeTar'
+        if a.nbody6:
+            nres, nsnaps = run_nbody6(out, a.icfile, dt, dt / 2, a.eta_nbody6[-1], a.nbody6,
+                                      a.nbody6_etar, a.nbody6_etau)
+            rd = os.path.join(out, 'nbody6_eta%g' % a.eta_nbody6[-1])
+            print('   NBODY6 command:  %s   (in %s)' % (nres['command'], rd))
+            good &= report(nres['ok'],
+                           'NBODY6 ran and wrote snapshots that could be read (%d; log: %s)'
+                           % (len(nsnaps), os.path.join(rd, 'nbody6.log')))
+            if nres.get('bad_snapshots'):
+                good &= report(False, 'NBODY6 snapshots without every star: %d'
+                               % nres['bad_snapshots'])
+            if nres.get('halted'):
+                good &= report(False, 'NBODY6 says CALCULATIONS HALTED (see its log)')
+            if nsnaps:
+                nl = nsnaps[-1]
+                good &= report(nl.n == ic.n, 'NBODY6 kept every star (%d of %d)' % (nl.n, ic.n))
+                good &= report(abs(nl.time - dt) < 1e-3 * dt,
+                               'NBODY6 reached the end (%.6g of %.6g Myr)' % (nl.time, dt))
+                from hendosio import read_snapshot
+                h0 = read_snapshot(a.icfile)
+                n0, k0 = nsnaps[0], np.argsort(h0.id)
+                if n0.time == 0.0 and n0.n == h0.n:
+                    d0 = np.abs(n0.pos - h0.pos[k0]).max()
+                    dv = np.abs(n0.vel - h0.vel[k0]).max()
+                    scale = np.abs(h0.pos).max()
+                    good &= report(d0 < 1e-9 * scale and dv < 1e-9 * np.abs(h0.vel).max(),
+                                   "NBODY6's first snapshot is the initial conditions "
+                                   '(largest differences %.1e pc, %.1e km/s) - so the units '
+                                   'go in and come out correctly' % (d0, dv))
+                en = total_energy(nl.m, nl.pos, nl.vel, G_PHYS)
+                good &= report(abs(en - e0) < 1e-3 * abs(e0),
+                               'NBODY6 energy error %.2e of the total (should be small)'
+                               % (abs(en - e0) / abs(e0)))
+                if not ksnaps:
+                    ksnaps = nsnaps
+                    cname = 'NBODY6'
+                else:
+                    # NBODY6 against the code already compared
+                    k2, h2 = nsnaps[-1], last
+                    if k2.n == h2.n:
+                        size = np.sqrt((ic.pos ** 2).sum(1).mean())
+                        a2 = k2.pos[np.argsort(k2.id)]
+                        b2 = h2.pos[np.argsort(h2.id)]
+                        diff2 = np.median(np.sqrt(((a2 - b2) ** 2).sum(1))) / size
+                        good &= report(diff2 < 1e-2, 'NBODY6 and HENDOS agree on the positions '
+                                       'after one interval (median difference %.1e of the '
+                                       'rms radius)' % diff2)
         if ksnaps:
             # the same stars in the same order: compare positions, relative
             # to the size of the system
@@ -652,7 +933,8 @@ def check(a, out, units, ic, e0, dt):
 
 
 def main():
-    p = argparse.ArgumentParser(description='Benchmark HENDOS against Starlab kira.')
+    p = argparse.ArgumentParser(description='Benchmark HENDOS against PeTar, NBODY6 and/or '
+                                            'Starlab kira.')
     p.add_argument('icfile', help='HENDOS initial conditions file (from makeics)')
     p.add_argument('--tend', type=float, required=True, help='end time (Myr)')
     p.add_argument('--nout', type=int, default=20,
@@ -686,6 +968,15 @@ def main():
                         "default, 1e-8]")
     p.add_argument('--petar-opts', default='',
                    help='more PeTar options, as one string [none]')
+    p.add_argument('--nbody6', default=None,
+                   help='the NBODY6 executable, from a copy patched by nbody6_patch.py: '
+                        'run NBODY6 too [not run]')
+    p.add_argument('--eta-nbody6', type=float, nargs='+', default=[0.04, 0.02, 0.01],
+                   help='NBODY6 ETAI values to run (at most 0.08) [0.04 0.02 0.01]')
+    p.add_argument('--nbody6-etar', type=float, default=1.0,
+                   help='NBODY6 ETAR as a multiple of ETAI (ETAR at most 0.16) [1]')
+    p.add_argument('--nbody6-etau', type=float, default=0.2,
+                   help="NBODY6 ETAU, its KS accuracy (at most 0.5) [0.2, Aarseth's standard]")
     a = p.parse_args()
     if a.petar_ar_err is not None:
         a.petar_opts = ('--energy-err-ar %g ' % a.petar_ar_err) + a.petar_opts
@@ -723,6 +1014,8 @@ def main():
         jobs += [('kira', eta) for eta in a.eta_kira]
     if a.petar:
         jobs += [('petar', ds) for ds in a.petar_dtsoft]
+    if a.nbody6:
+        jobs += [('nbody6', eta) for eta in a.eta_nbody6]
     for series, eta in jobs:
         label = series_style(series)['label']
         if series == 'petar':
@@ -734,6 +1027,9 @@ def main():
         elif series == 'petar':
             result, snaps = run_petar(out, a.icfile, a.tend, dt, a.eta_petar[0], a.petar,
                                       a.petar_opts, a.threads, dtsoft=eta)
+        elif series == 'nbody6':
+            result, snaps = run_nbody6(out, a.icfile, a.tend, dt, eta, a.nbody6,
+                                       a.nbody6_etar, a.nbody6_etau)
         else:
             result, snaps = run_hendos(out, a.icfile, a.hermite, a.tend, dt, eta, a.threads,
                                        series)
@@ -772,6 +1068,15 @@ def main():
                                 '%.4g' % r['dtsoft_auto'] if r.get('dtsoft_auto') else '-',
                                 r.get('hermite_eta', 0.1), r['threads'],
                                 r['n_primordial_binaries']))
+            if r['code'] == 'NBODY6':
+                notes.append('ETAI %g ETAR %g ETAU %g, NNBMAX %d, %d primordial pairs '
+                             '(NBIN0), time unit %.4g Myr'
+                             % (r['eta'], r['etar'], r['etau'], r['nnbmax'],
+                                r['n_primordial_binaries'], r['time_unit_Myr']))
+                if r.get('bad_snapshots'):
+                    notes.append('%d SNAPSHOTS SKIPPED' % r['bad_snapshots'])
+                if r.get('halted'):
+                    notes.append('HALTED')
             if r['code'] == 'HENDOS':
                 notes.append('%d thread(s)' % r['threads'])
                 if r.get('etap'):

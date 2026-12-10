@@ -6,12 +6,15 @@
 #   ./run_benchmarks.sh            the standard set (a few hours: three seeds)
 #   ./run_benchmarks.sh quick      one small test, to try things out (minutes)
 #   ./run_benchmarks.sh quick_petar  the same, HENDOS against PeTar (PETAR=path)
+#   ./run_benchmarks.sh quick_nbody6 the same, HENDOS against NBODY6 (NBODY6=path
+#                                  to a copy patched by nbody6_patch.py)
 #   ./run_benchmarks.sh big        the standard set plus 16,000 stars (many hours)
 #   ./run_benchmarks.sh check      only build, make the stars and run the check
 #   ./run_benchmarks.sh multiples_hendos  the same with HENDOS alone (eta 0.02,
 #                                  then 0.01): a convergence ensemble
 #   ./run_benchmarks.sh multiples_petar   the same with PeTar (PETAR=path): HENDOS's
 #                                  runs come from multiples_hendos, PeTar's here
+#   ./run_benchmarks.sh multiples_nbody6  the same with NBODY6 (NBODY6=path)
 #   ./run_benchmarks.sh multiples  cool fractals with primordial binaries and
 #                                  triples, an ensemble of 20 (see README.md;
 #                                  a few days on one core). Each member is
@@ -32,6 +35,8 @@
 #   KIRA=/opt/starlab/bin/kira SEEDS="1 2 3" ./run_benchmarks.sh
 #   KIRA      the kira executable                      [kira, on your path]
 #   PETAR     the PeTar executable (multiples_petar)   [petar, on your path]
+#   NBODY6    the NBODY6 executable, from a copy patched by nbody6_patch.py
+#             (quick_nbody6, multiples_nbody6)         [nbody6, on your path]
 #   SEEDS     random number seeds: every test is run once for each
 #             (single runs vary, so use several for anything you quote)
 #                                                      ["1 2 3"]
@@ -62,11 +67,13 @@ BENCH=$(pwd)
 RUN=$(cd ../run && pwd)
 KIRA=${KIRA:-kira}
 PETAR=${PETAR:-petar}
+NBODY6=${NBODY6:-nbody6}
 SET=${1:-standard}
 NOKIRA=0; DOCHECK=1
 OTHER=kira                                     # the code HENDOS is compared with
 [ "$SET" = multiples_petar ] && OTHER=PeTar
 [ "$SET" = quick_petar ] && OTHER=PeTar
+[[ $SET == *nbody6 ]] && { OTHER=NBODY6; NOKIRA=1; }
 [ "$SET" = multiples_hendos ] && OTHER="itself (no other code)"
 [ "$SET" = multiples_hendos ] && { NOKIRA=1; DOCHECK=0; }
 [ "$SET" = multiples_petar ] && NOKIRA=1
@@ -104,6 +111,10 @@ MULTH=(    "fractal_mult_1k:hendos        5  direct | --skip-kira --eta-hendos 0
 # _petar_tight. PeTar's accuracy is set by its tree step (see bench.py).
 MULTP=(    "fractal_mult_1k:petar        5  direct | --skip-kira --skip-hendos --petar $PETAR --petar-dtsoft auto --nout 40"
            "fractal_mult_1k:petar_tight  5  direct | --skip-kira --skip-hendos --petar $PETAR --petar-dtsoft auto/4 --petar-ar-err 1e-10 --nout 40" )
+# quick_nbody6 and multiples_nbody6: the same against NBODY6 (NBODY6=path),
+# ETAI as listed (ETAR = ETAI, ETAU 0.2), into results/<name>_s<seed>_nbody6
+QUICKN=( "plummer_eq_1k:nbody6  2  direct neighbours | --skip-kira --nbody6 $NBODY6 --eta-nbody6 0.04 0.02 0.01" )
+MULTN=(    "fractal_mult_1k:nbody6  5  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.02 0.01 --nout 40" )
 MULT=(     "fractal_mult_1k        5  direct | --eta-hendos 0.02 --eta-kira 0.1 --nout 40"
            "fractal_mult_1k:tight  5  direct | --eta-hendos 0.01 --eta-kira 0.05 --nout 40" )
 
@@ -116,7 +127,9 @@ case "$SET" in
     multiples) TESTS=("${MULT[@]}") ;;
     multiples_hendos) TESTS=("${MULTH[@]}") ;;
     multiples_petar) TESTS=("${MULTP[@]}") ;;
-    *) echo "usage: $0 [quick|quick_petar|standard|big|check|multiples|multiples_hendos|multiples_petar]"; exit 1 ;;
+    quick_nbody6) TESTS=("${QUICKN[@]}") ;;
+    multiples_nbody6) TESTS=("${MULTN[@]}") ;;
+    *) echo "usage: $0 [quick|quick_petar|quick_nbody6|standard|big|check|multiples|multiples_hendos|multiples_petar|multiples_nbody6]"; exit 1 ;;
 esac
 
 echo "=============================================================================="
@@ -184,6 +197,13 @@ if [[ $SET == *petar ]] && ! command -v "$PETAR" > /dev/null 2>&1 && [ ! -x "$PE
     exit 1
 fi
 
+if [[ $SET == *nbody6 ]] && ! command -v "$NBODY6" > /dev/null 2>&1 && [ ! -x "$NBODY6" ]; then
+    echo "ERROR: cannot find NBODY6: NBODY6 is '$NBODY6'. Give the full path to the"
+    echo "       copy patched by nbody6_patch.py, e.g."
+    echo "       (tcsh) env NBODY6=/path/to/nbody6_bench/Ncode/nbody6 ./run_benchmarks.sh $SET"
+    exit 1
+fi
+
 # ---- 3. the check (kira or PeTar against HENDOS; not for the HENDOS-only set)
 if [ $DOCHECK = 1 ]; then
 read -r name tend modes <<< "${TESTS[0]%%|*}"
@@ -210,6 +230,7 @@ write_summary() {
     {
         echo "HENDOS against $OTHER - '$SET' set, seeds $SEEDS, HENDOS on $THREADS thread(s)"
         case $SET in
+            *nbody6)          echo "NBODY6: $(command -v "$NBODY6" || echo "$NBODY6")    date: $(date '+%Y-%m-%d %H:%M')" ;;
             *petar)           echo "PeTar: $(command -v "$PETAR" || echo "$PETAR")    date: $(date '+%Y-%m-%d %H:%M')" ;;
             multiples_hendos) echo "date: $(date '+%Y-%m-%d %H:%M')" ;;
             *)                echo "kira: $(command -v "$KIRA" || echo "$KIRA")    date: $(date '+%Y-%m-%d %H:%M')" ;;

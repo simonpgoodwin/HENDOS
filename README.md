@@ -11,7 +11,7 @@ Henderson's Relish). This file is the overview; the other READMEs are
 - `run/PARAMS_README.md` - a full description of every parameter
 - `analysis/README.md` - the viewer and the analysis tools
 - `tests/README.md` - the regression tests
-- `benchmark/README.md` - comparing HENDOS with Starlab's kira
+- `benchmark/README.md` - comparing HENDOS with PeTar, NBODY6 and Starlab's kira
 - `archive/fortran/README.md` - the old Fortran version of the N-body code
 
 **These READMEs are kept up to date with the code: any change to the code
@@ -46,11 +46,13 @@ HENDOS/
     hendosio.py          reads snapshots and run-time analysis files; finds ensembles
     hendosensemble.py    puts the results of an ensemble together
     maketestdata.py      test files for trying the viewer
-  benchmark/             comparing with kira (Python and a shell script)
+  benchmark/             comparing with PeTar, NBODY6 and kira (Python and a shell script)
     run_benchmarks.sh    builds, checks and runs the whole benchmark
     ics/                 initial conditions of the benchmark tests
     README.md            how to run the comparison and read it
-    bench.py        runs HENDOS and Starlab's kira on the same stars
+    bench.py             runs HENDOS and PeTar, NBODY6 and/or kira on the same stars
+    nbody6_patch.py      makes a copy of NBODY6 with full-precision snapshots
+    addmultiples.py      makes binaries and triples of a makeics file's stars
     starlabio.py         converts to and from Starlab's dyn format
   tests/                 regression tests (Python)
     README.md            what the tests are and how to add one
@@ -114,12 +116,13 @@ in `analysis/hendosanalysis.py`. See `analysis/README.md`.
 ## Benchmarking
 `benchmark/run_benchmarks.sh` runs a set of standard tests (Plummer spheres
 of 1000 and 4000 stars, with and without a mass spectrum, and a cool fractal
-that forms binaries) through HENDOS and Starlab's `kira`, at several accuracy
-settings each, after first checking that kira reads the stars and that the
-two codes agree. It measures wall-clock time and energy error in the same way
+that forms binaries; cool fractals with primordial binaries and triples)
+through HENDOS and another code - PeTar, Aarseth's NBODY6 (a patched copy) or
+Starlab's `kira` - at several accuracy settings each, after first checking
+that the other code reads the stars and that the two codes agree. It measures wall-clock time and energy error in the same way
 for both, and plots time against error so the codes are compared at equal
 accuracy. `./run_benchmarks.sh quick` tries it out in a few minutes. See
-`benchmark/README.md`. No benchmark against kira has been run yet.
+`benchmark/README.md`.
 
 ## Data directory
 Snapshots and analysis files are written to the directory `datadir` in the
@@ -389,7 +392,8 @@ limits were first set from those models, and some have since been set from
 the C runs.
 The break-even values of the neighbour scheme (200 stars) and of
 regularised groups (`NFEWFAC`) have not yet been measured on real timings.
-HENDOS has been compared with kira (`benchmark/`).
+HENDOS has been compared with kira and PeTar (`benchmark/`); the NBODY6
+comparison has been tested here only with a stand-in for NBODY6.
 The initial conditions generator (Fortran) and the archived Fortran N-body
 code have not been compiled here, because there is no Fortran compiler in
 this environment.
