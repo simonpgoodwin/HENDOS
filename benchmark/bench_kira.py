@@ -245,6 +245,13 @@ def run_hendos(out, icfile, hermite, tend, dt, eta, threads, mode):
     return result, snaps
 
 
+def dyadic(x):
+    """The largest power of two (in Myr) not greater than x. PeTar's tree step
+    is a power of two, and it can stop or write a snapshot only after a whole
+    number of tree steps, so its output interval must be a power of two."""
+    return float(2.0 ** np.floor(np.log2(x * (1.0 + 1e-12))))
+
+
 def run_petar(out, icfile, tend, dt, eta, petar='petar', opts='', threads=1):
     """One PeTar run from a HENDOS initial conditions file. Returns results and
     the snapshots (Msun, pc, km/s, Myr; stars in the order of the HENDOS ids)."""
@@ -292,7 +299,9 @@ def run_petar(out, icfile, tend, dt, eta, petar='petar', opts='', threads=1):
     with open(os.path.join(rundir, 'init.log'), 'w') as flog:
         _, code = run_timed('%s -f input -v kms2pcmyr ic.txt' % init, cwd=rundir,
                             stdout=flog, stderr=subprocess.STDOUT)
-    command = PETAR_CMD.format(petar=exe, nbin=nbin, tend=tend, dt=dt, eta=eta, opts=opts)
+    dt = dyadic(dt)          # PeTar's snapshots: every power-of-two interval
+    command = PETAR_CMD.format(petar=exe, nbin=nbin, tend=float(tend), dt=float(dt),
+                               eta=float(eta), opts=opts)
     result = dict(code='PeTar', series='petar', eta=eta, wall_s=0.0, ok=False,
                   command=command, threads=threads, n_primordial_binaries=nbin)
     if code != 0:
@@ -519,6 +528,8 @@ def check(a, out, units, ic, e0, dt):
         print('   %s  %s' % ('ok  ' if ok else 'FAIL', text))
         return ok
 
+    if a.petar:
+        dt = dyadic(dt)      # a time PeTar can stop at (see dyadic)
     print('\nCHECK: one output interval (%.4g Myr) with each code' % dt)
     ksnaps = []
     cname = 'kira'
