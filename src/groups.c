@@ -1024,7 +1024,7 @@ static void syncbody(int l, int64_t t8)
  * it, whatever n is, because frozen as Kepler orbits it costs nothing.
  *
  * >>> CHANGE HERE (NFEWFAC, at the top of this file) once the break-even has
- *     been measured with the compiled code: benchmark/bench_kira.py
+ *     been measured with the compiled code: benchmark/bench.py
  *     --skip-kira --modes nofew direct
  */
 static int tryfew(int nb, const int *bod, int64_t t8, double tnow)

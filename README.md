@@ -50,7 +50,7 @@ HENDOS/
     run_benchmarks.sh    builds, checks and runs the whole benchmark
     ics/                 initial conditions of the benchmark tests
     README.md            how to run the comparison and read it
-    bench_kira.py        runs HENDOS and Starlab's kira on the same stars
+    bench.py        runs HENDOS and Starlab's kira on the same stars
     starlabio.py         converts to and from Starlab's dyn format
   tests/                 regression tests (Python)
     README.md            what the tests are and how to add one

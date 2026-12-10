@@ -1,11 +1,12 @@
 """
 HENDOS - HErmite N-body Dynamics Of Systems
-Benchmark HENDOS against Starlab's kira on the same initial conditions.
+Benchmark HENDOS against PeTar (--petar) and/or Starlab's kira on the same
+initial conditions (kira unless --skip-kira; HENDOS unless --skip-hendos).
 
-    python bench_kira.py <HENDOS ic file> --tend 5 [options]
+    python bench.py <HENDOS ic file> --tend 5 [options]
 
 HENDOS can do the same problem in several ways, so it is run in one or more
-MODES (--modes), each of which is compared with kira separately:
+MODES (--modes), each of which is compared with the other code separately:
     direct       direct summation, binaries and few-body groups on [standard]
     neighbours   the same with the Ahmad-Cohen neighbour scheme
     tree         Barnes-Hut tree (approximate forces)
@@ -13,7 +14,7 @@ MODES (--modes), each of which is compared with kira separately:
     nobin        direct, every star integrated directly (no binaries/groups)
 The modes are the table HENDOS_MODES below - add your own there.
 
-For kira and for each HENDOS mode it runs the same stars to the same time
+For the other code and for each HENDOS mode it runs the same stars to the same time
 at several settings of the accuracy parameter, and for every run records
     wall-clock time
     energy error  |E_end - E_start| / |E_start|
@@ -80,7 +81,7 @@ from starlabio import (G_PHYS, Units, hendos_to_dyn, kinetic_energy,   # noqa: E
 #       other things)                     -a  accuracy parameter eta
 #   -e  softening (0, as HENDOS)          -u  switch unperturbed binary
 #                                             motion on (HENDOS does the same)
-# Run  python bench_kira.py <ic file> --check  first: it runs kira for one
+# Run  python bench.py <ic file> --check  first: it runs kira for one
 # output interval on the stars and checks that what comes back makes sense.
 KIRA_CMD = '{kira} -t {tend} -d {dt} -D {dt} -a {eta} -e 0 -u'
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # =====================================================================
-# HENDOS against Starlab's kira (or PeTar): the whole benchmark in one go
+# HENDOS against PeTar or Starlab's kira: the whole benchmark in one go
 #
 #   cd HENDOS/benchmark
 #   ./run_benchmarks.sh            the standard set (a few hours: three seeds)
@@ -21,10 +21,10 @@
 # What it does:
 #   1. builds hermite and makeics (make in ../run)
 #   2. makes the initial conditions of every test (files in benchmark/ics)
-#   3. runs  bench_kira.py --check  on the first of them: kira and HENDOS
+#   3. runs  bench.py --check  on the first of them: kira and HENDOS
 #      are run for one output interval and the results compared. If that
 #      fails the script stops, as nothing after it would mean anything.
-#   4. runs bench_kira.py for every test, one directory each in
+#   4. runs bench.py for every test, one directory each in
 #      benchmark/results/<test>_s<seed>, then puts all the tables in
 #      benchmark/results/summary.txt
 #
@@ -52,7 +52,7 @@
 #                                                   triples in a collapsing cool fractal
 # A test whose name contains "mult" is made in two steps: makeics makes the
 # systems, then addmultiples.py makes binaries and triples of them.
-# Anything after a | on a test's line is passed on to bench_kira.py.
+# Anything after a | on a test's line is passed on to bench.py.
 # Each runs to a few crossing times; the energy errors are measured in the
 # same way for both codes from the snapshots (see README.md).
 # =====================================================================
@@ -192,7 +192,7 @@ extra=""
 seed=${SEEDS%% *}
 echo
 echo "checking $OTHER and HENDOS on $(icname "$name" "$seed") ..."
-(cd "$RUN" && python3 "$BENCH/bench_kira.py" "$(icname "$name" "$seed")" --tend "$tend" \
+(cd "$RUN" && python3 "$BENCH/bench.py" "$(icname "$name" "$seed")" --tend "$tend" \
     --kira "$KIRA" --threads "$THREADS" --out "$BENCH/results/check" --check $extra)
 ok=$?
 if [ $ok != 0 ] && [ "$FORCE" != 1 ]; then
@@ -237,7 +237,7 @@ for t in "${TESTS[@]}"; do
         echo "------------------------------------------------------------------------------"
         echo "  $name, seed $seed, to $tend Myr, HENDOS modes: $modes"
         echo "------------------------------------------------------------------------------"
-        (cd "$RUN" && python3 "$BENCH/bench_kira.py" "$(icname "$name" "$seed")" \
+        (cd "$RUN" && python3 "$BENCH/bench.py" "$(icname "$name" "$seed")" \
             --tend "$tend" --modes $modes --kira "$KIRA" --threads "$THREADS" --out "$out" $extra)
         write_summary                       # after every member, so it is always up to date
     done

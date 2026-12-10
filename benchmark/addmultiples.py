@@ -13,7 +13,7 @@ stars.dat    written here: every star, in the same format (NBODY-SNAPSHOT 2,
              ids 1..N), so HENDOS and kira read it as they read any other.
 stars.dat.systems   written beside it: for every star its id, the number of
              its system (from 1) and its place in it (1 primary, 2 the
-             primary's companion, 3 the tertiary). bench_kira.py uses it.
+             primary's companion, 3 the tertiary). bench.py uses it.
 
 What is done to each system (one random number decides which kind it is):
   single    (1 - fbin - ftrip of them)  left alone

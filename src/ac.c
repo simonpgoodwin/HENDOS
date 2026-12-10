@@ -91,7 +91,7 @@
  * user's request (27 Nov 2026), to be safe.
  *
  * >>> CHANGE HERE (NACMIN) once the break-even has been measured with
- *     the compiled code: benchmark/bench_kira.py --skip-kira --modes
+ *     the compiled code: benchmark/bench.py --skip-kira --modes
  *     direct neighbours at several N, compared at equal energy error
  *
  */

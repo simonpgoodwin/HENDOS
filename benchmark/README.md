@@ -17,7 +17,7 @@ change this in the same edit.**
 |---|---|
 | `run_benchmarks.sh` | **start here**: builds everything, makes the stars, checks the other code against HENDOS, runs the whole set of tests |
 | `ics/*.nml` | the initial conditions of the tests, for `makeics` |
-| `bench_kira.py` | runs the codes (HENDOS, and kira and/or PeTar) on one set of stars, times them, measures the energy errors, makes the table and plots (the name is historical) |
+| `bench.py` | runs the codes (HENDOS, and kira and/or PeTar) on one set of stars, times them, measures the energy errors, makes the table and plots |
 | `starlabio.py` | converts a HENDOS file to Starlab's `dyn` format, and reads `dyn` files (kira output) |
 
 Needs Python 3 with `numpy` and `matplotlib`, the `analysis` directory next to
@@ -45,7 +45,7 @@ KIRA=/path/to/kira SEEDS="1 2 3" ./run_benchmarks.sh
 ```
 The script builds `hermite` and `makeics`, makes the initial conditions of
 every test, runs the check described below, and stops there if the check
-fails. Then it runs `bench_kira.py` on every test. Each test gets its own
+fails. Then it runs `bench.py` on every test. Each test gets its own
 directory, `results/<test>_s<seed>/`, and all the tables are collected in
 `results/summary.txt`. Settings (kira's path, the seeds, threads) are given in
 front of the command and are listed at the top of the script, as are the
@@ -72,7 +72,7 @@ roughly one seed in ten (see `src/ics/FRACTAL_README.md`); the script reports
 that and skips the test for that seed.
 
 ## The kira command line and the check
-The kira command is one line near the top of `bench_kira.py`:
+The kira command is one line near the top of `bench.py`:
 ```
 KIRA_CMD = '{kira} -t {tend} -d {dt} -D {dt} -a {eta} -e 0 -u'
 ```
@@ -88,7 +88,7 @@ run with them here (there was no kira where this was written). So **run the
 check first** - the script does it for you, or by hand:
 ```
 cd HENDOS/run
-python ../benchmark/bench_kira.py data/plum1k.dat --tend 5 --check
+python ../benchmark/bench.py data/plum1k.dat --tend 5 --check
 ```
 It runs kira and HENDOS for one output interval on the stars and checks that
 kira ran, wrote snapshots that can be read, kept every star, reached the end
@@ -101,14 +101,14 @@ stand-in for kira (a small leapfrog integrator that reads and writes dyn files
 and takes kira's options), including all five HENDOS modes, two seeds, the
 tables, the plots and the summary.
 
-## Running bench_kira.py by hand
+## Running bench.py by hand
 For your own initial conditions:
 ```
 cd HENDOS/run
 ./makeics ics.nml                                   (writes data/plum1k.dat)
-python ../benchmark/bench_kira.py data/plum1k.dat --tend 5 --check
-python ../benchmark/bench_kira.py data/plum1k.dat --tend 5
-python ../benchmark/bench_kira.py data/plum1k.dat --tend 5 --modes direct neighbours
+python ../benchmark/bench.py data/plum1k.dat --tend 5 --check
+python ../benchmark/bench.py data/plum1k.dat --tend 5
+python ../benchmark/bench.py data/plum1k.dat --tend 5 --modes direct neighbours
 ```
 Options:
 
@@ -143,7 +143,7 @@ tightened together (`ETAR_OVER_ETA` in the script). With half of `eta`, a
 1000-star Plummer sphere (10 Myr, `eta` = 0.01) gave 2e-6 against 5e-8 with
 direct summation; with a quarter, 6e-8 in 24 s against direct's 37 s.
 
-The modes are the table `HENDOS_MODES` near the top of `bench_kira.py`; to add
+The modes are the table `HENDOS_MODES` near the top of `bench.py`; to add
 one (a different `theta` for the tree, say), add a line there and, if it needs
 a parameter that is not yet in it, a line to `HENDOS_PARAMS` just above.
 
@@ -170,7 +170,7 @@ a parameter that is not yet in it, a line to `HENDOS_PARAMS` just above.
 HENDOS has two timestep parameters besides `eta`: `etap` (the pairwise
 free-fall and flyby limit) and, with neighbours, `etar`. The script ties both
 to `eta` (`etap` = 5 `eta`, `etar` = 0.25 `eta`; `ETAP_OVER_ETA` and
-`ETAR_OVER_ETA` in `bench_kira.py`) so that all three tighten together. In the
+`ETAR_OVER_ETA` in `bench.py`) so that all three tighten together. In the
 first benchmarks `etap` was left at 0.2, and the close encounters then set a
 floor to the accuracy: cutting `eta` from 0.04 to 0.01 reduced the error only
 three times, where it should have been a hundred.
@@ -264,7 +264,7 @@ It runs the same members from the same files: pass 1 at PeTar's default
 accuracy (`--hermite-eta 0.1`, AR energy error 1e-8) into
 `results/fractal_mult_1k_s<seed>_petar/`, pass 2 tighter (0.05 and 1e-10) into
 `..._petar_tight/`, after a check of one output interval against HENDOS. How
-the stars are given to PeTar (`run_petar` in `bench_kira.py`): `petar.init` makes
+the stars are given to PeTar (`run_petar` in `bench.py`): `petar.init` makes
 its input from a 7-column file (Msun, pc, km/s, with `-v kms2pcmyr`), and
 `petar -u 1` runs in Msun, pc, Myr. PeTar wants its primordial binaries as the
 first 2 n_bin stars, each pair together (`-b n_bin`): the binaries and the
@@ -293,7 +293,7 @@ cost with primordial multiples has not been measured.
 Energy errors. With primordial multiples the total energy is dominated by
 the multiples' own binding (50 times the cluster's own energy in a test
 cluster), so a relative error of the total flatters both codes. When the
-`.systems` file is there `bench_kira.py` gives errors relative to the
+`.systems` file is there `bench.py` gives errors relative to the
 **cluster's own energy** - the systems as points: their centre-of-mass
 motions and mutual potential - with that of the total in the notes. The
 `.systems` file is also used for kira's units: the N-body length unit
