@@ -103,7 +103,7 @@ def check_fixed_form(block, where):
             fail('line too long for fixed form in %s: %r' % (where, line))
 
 
-def patch_output(path):
+def patch_output(path, write=True):
     lines = open(path).readlines()
     if any('HENDOS benchmark patch' in l for l in lines):
         fail('%s is already patched' % path)
@@ -125,15 +125,17 @@ def patch_output(path):
     lines[i:i] = OUTPUT_ADD_DECL.splitlines(True)
     i = lines.index(OUTPUT_ANCHOR)
     lines[i:i] = OUTPUT_ADD_WRITE.splitlines(True)
-    open(path, 'w').writelines(lines)
+    if write:
+        open(path, 'w').writelines(lines)
 
 
-def patch_chdata(path):
+def patch_chdata(path, write=True):
     lines = open(path).readlines()
     if lines.count(CHDATA_OLD) != 1:
         fail('expected exactly one line %r in %s' % (CHDATA_OLD.strip(), path))
     lines[lines.index(CHDATA_OLD)] = CHDATA_NEW
-    open(path, 'w').writelines(lines)
+    if write:
+        open(path, 'w').writelines(lines)
 
 
 def main():
@@ -145,7 +147,11 @@ def main():
             fail('cannot find %s in %s (give the directory that holds Ncode and Nchain)'
                  % (sub, src))
     if os.path.exists(dst):
-        fail('%s already exists: give a new directory' % dst)
+        fail('%s already exists: give a new directory (or rm -rf it)' % dst)
+    # try both changes on the originals first (nothing written), so a
+    # failure leaves no half-made copy behind
+    patch_output(os.path.join(src, 'Ncode', 'output.f'), write=False)
+    patch_chdata(os.path.join(src, 'Nchain', 'chdata.f'), write=False)
     shutil.copytree(src, dst, symlinks=True)
     # no old objects or executable: make must rebuild everything
     for d in ('Ncode', 'Nchain', 'Chain'):
@@ -156,6 +162,9 @@ def main():
                     os.remove(os.path.join(dd, f))
     patch_output(os.path.join(dst, 'Ncode', 'output.f'))
     patch_chdata(os.path.join(dst, 'Nchain', 'chdata.f'))
+    for sub in ('Ncode/output.f', 'Nchain/chdata.f'):
+        if 'REAL*8  XJ(3,6)' not in open(os.path.join(dst, sub)).read():
+            fail('the patch did not take in %s' % sub)
     print('Patched copy of NBODY6 in %s' % dst)
     print('Now build it:   cd %s/Ncode ; make' % dst)
     print('and give bench.py  --nbody6 %s/Ncode/nbody6' % dst)
