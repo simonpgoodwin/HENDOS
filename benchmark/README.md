@@ -382,7 +382,8 @@ How the stars are given to NBODY6 (`run_nbody6` in `bench.py`):
   `BINPOP`); NBODY6 regularises those closer than RMIN at the start and
   finds the rest, and the triples, itself.
 - **Accuracy**: ETAI is the setting scanned (`--eta-nbody6`, at most 0.08);
-  ETAR = ETAI (`--nbody6-etar`, a multiple), ETAU = 0.2 (`--nbody6-etau`).
+  ETAR = ETAI/2 (`--nbody6-etar`, a multiple), ETAU = 0.2 (`--nbody6-etau`),
+  GMIN = 1e-9 (`--nbody6-gmin`; see "NBODY6's energy floor").
   The energy tolerance QE is 1, so NBODY6 never halts or changes its etas
   (`KZ(17) = 0`); its errors are measured here, from the snapshots, as for
   the others.
@@ -428,6 +429,19 @@ runs reach 1e-7 in 1.9-3.4 s, where HENDOS neighbours reach 1e-7 in 3 s and
 table now shows NBODY6's own running energy error (from its log) beside
 ours, `--nbody6-gmin` sets GMIN, and `floor_nbody6` changes the KS settings
 one at a time (ETAU 0.05, no slow-down, GMIN 1e-9, all three, NNBMAX 200).
+
+Result (11 December, ETAI 0.01, ETAR/4, seeds 1-3): NBODY6's own running
+error (from its log) agrees with ours to 10%, so the floor is NBODY6's.
+ETAU 0.05 and no slow-down changed nothing; NNBMAX 200 made seed 3 worse
+(1.2e-6). **GMIN 1e-9** (unperturbed KS treatment only below 1e-9, not 1e-6)
+helped: 3.4e-7, 2.0e-7, 6.7e-7 became 1.2e-7, 2.0e-7, 1.9e-7, at no cost
+(2.5 s). That is as far as NBODY6's settings go: **its practical limit on
+these spheres is about 1e-7 to 2e-7 over 2 Myr, in 2-2.5 s**; HENDOS
+neighbours reaches 1e-7 in about 3 s and 2e-9 to 1e-8 in 6-7.5 s.
+
+So the defaults are now ETAR = ETAI/2 (Aarseth's standard input; the first
+runs had ETAR = ETAI, my mistake, which gave 1.4e-6) and GMIN 1e-9; ETAU
+stays 0.2. ETAR/2 with GMIN 1e-9 together is first run by `quick_nbody6`.
 
 The first check with the real NBODY6 (10 December, 1k Plummer): the first
 snapshot gives back the initial conditions to 1e-15, energy error 4e-8 over

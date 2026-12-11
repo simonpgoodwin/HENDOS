@@ -191,7 +191,9 @@ PCMYR_PER_KMS = 1.0227121650537077   # 1 km/s in pc/Myr (Julian year, IAU parsec
 #   a power of two in Myr - then a power-of-two output interval in Myr is one
 #   in N-body units too. The stars go in on fort.10 unscaled (KZ(22) = 3).
 # Accuracy: ETAI = eta (the value scanned), ETAR = eta * --nbody6-etar
-#   (default 1), ETAU (KS) --nbody6-etau (default 0.2, Aarseth's standard).
+#   (default 0.5, as Aarseth's standard input), ETAU (KS) --nbody6-etau
+#   (default 0.2, Aarseth's standard), GMIN --nbody6-gmin (default 1e-9, not
+#   Aarseth's 1e-6: see the benchmark README, "NBODY6's energy floor").
 # Primordial binaries: the pairs of every multiple first (NBIN0 of them, as
 #   for PeTar); NBODY6 regularises them at the start and finds the triples
 #   itself.
@@ -525,8 +527,8 @@ def nbody6_kz(items):
     return out
 
 
-def run_nbody6(out, icfile, tend, dt, eta, nbody6='nbody6', etar_ratio=1.0, etau=0.2,
-               nnbmax=None, kz_set=None, gmin=1.0e-6):
+def run_nbody6(out, icfile, tend, dt, eta, nbody6='nbody6', etar_ratio=0.5, etau=0.2,
+               nnbmax=None, kz_set=None, gmin=1.0e-9):
     """One NBODY6 run (a copy patched by nbody6_patch.py) from a HENDOS
     initial conditions file, with ETAI = eta. Returns results and the
     snapshots (Msun, pc, km/s, Myr; stars in the order of the HENDOS ids)."""
@@ -1023,15 +1025,17 @@ def main():
                         'run NBODY6 too [not run]')
     p.add_argument('--eta-nbody6', type=float, nargs='+', default=[0.04, 0.02, 0.01],
                    help='NBODY6 ETAI values to run (at most 0.08) [0.04 0.02 0.01]')
-    p.add_argument('--nbody6-etar', type=float, default=1.0,
-                   help='NBODY6 ETAR as a multiple of ETAI (ETAR at most 0.16) [1]')
+    p.add_argument('--nbody6-etar', type=float, default=0.5,
+                   help="NBODY6 ETAR as a multiple of ETAI (ETAR at most 0.16) [0.5, "
+                        "Aarseth's standard input]")
     p.add_argument('--nbody6-nnbmax', type=int, default=None,
                    help='NBODY6 NNBMAX, its largest neighbour number [3 sqrt(N), 30 to 400]')
     p.add_argument('--nbody6-kz', nargs='+', default=[],
                    help='NBODY6 options to change, as j=value, e.g. 26=0 40=0 [none]')
-    p.add_argument('--nbody6-gmin', type=float, default=1.0e-6,
+    p.add_argument('--nbody6-gmin', type=float, default=1.0e-9,
                    help='NBODY6 GMIN: KS binaries less perturbed than this are '
-                        'treated as unperturbed [1e-6]')
+                        "treated as unperturbed [1e-9; Aarseth's 1e-6 leaves an error "
+                        "of 1e-7 to 7e-7 on the quick spheres]")
     p.add_argument('--nbody6-etau', type=float, default=0.2,
                    help="NBODY6 ETAU, its KS accuracy (at most 0.5) [0.2, Aarseth's standard]")
     a = p.parse_args()
@@ -1135,7 +1139,7 @@ def main():
                 if 'own_dE_max' in r:
                     notes.append('own dE/E max %.1e end %.1e' % (r['own_dE_max'],
                                                                   r['own_dE_end']))
-                if r.get('gmin', 1e-6) != 1e-6:
+                if 'gmin' in r:
                     notes.append('GMIN %g' % r['gmin'])
                 if r.get('kz_set'):
                     notes.append('KZ ' + ' '.join('%s=%s' % kv for kv in r['kz_set'].items()))
