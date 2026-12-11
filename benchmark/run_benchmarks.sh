@@ -156,7 +156,10 @@ MSCANN=( "fractal_mult_1k:n6m_base    0.125  direct | --skip-kira --skip-hendos 
          "fractal_mult_1k:n6m_gmin6   0.125  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.01 --nout 2 --nbody6-gmin 1e-6"
          "fractal_mult_1k:n6m_nomult  0.125  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.01 --nout 2 --nbody6-kz 15=0"
          "fractal_mult_1k:n6m_all     0.125  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.005 --nout 2 --nbody6-etau 0.05 --nbody6-kz 26=0" )
-MULTN=(    "fractal_mult_1k:nbody6  5  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.02 0.01 --nout 40" )
+# ETAI 0.01 and 0.0025 (mscan_nbody6, 11 Dec: 4e-3 and 2e-4 of the cluster's
+# energy in 0.125 Myr; ETAR = ETAI/2, ETAU 0.2, slow-down on and GMIN 1e-9 were
+# the best of the settings tried)
+MULTN=(    "fractal_mult_1k:nbody6  5  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.01 0.0025 --nout 40" )
 MULT=(     "fractal_mult_1k        5  direct | --eta-hendos 0.02 --eta-kira 0.1 --nout 40"
            "fractal_mult_1k:tight  5  direct | --eta-hendos 0.01 --eta-kira 0.05 --nout 40" )
 

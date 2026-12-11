@@ -349,6 +349,27 @@ the snapshots, which are all kept (kira's in `kira_eta*.dyn`, HENDOS's in
    0.0025, ETAU 0.05, no slow-down, Aarseth's GMIN 1e-6, no triple, quad,
    chain or merger search (`KZ(15)=0`), and all the accuracy settings at once.
 
+   Result (seed 1, the first 0.125 Myr; errors relative to the cluster's own
+   energy, HENDOS about 5e-5):
+
+   | NBODY6 run | error | wall time |
+   |---|---|---|
+   | ETAI 0.01 (the defaults) | 4.3e-3 | 46 s |
+   | ETAI 0.005 | 5.1e-3 | 69 s |
+   | ETAI 0.0025 | 2.2e-4 | 83 s |
+   | ETAU 0.05 | 2.1e-2 | 97 s |
+   | no slow-down | 5.2e-2 | 83 s |
+   | GMIN 1e-6 (Aarseth's) | 2.1e-1 | 26 s |
+   | `KZ(15)=0` | 4.3e-3, identical to the defaults | 45 s |
+   | ETAI 0.005, ETAU 0.05, no slow-down | 1.7e-2 | 186 s |
+
+   The error does not fall steadily with any setting: it is set by a few
+   close encounters going well or badly, so one seed can mislead. GMIN 1e-9
+   matters most (Aarseth's 1e-6 is fifty times worse); more KS accuracy and no
+   slow-down made it worse here, which I cannot explain from outside NBODY6.
+   `KZ(15)=0` changed nothing at all (chains still come in through `KZ(30)`).
+   So `multiples_nbody6` runs ETAI 0.01 and 0.0025 with the defaults.
+
 ## Initial conditions that fail
 A fractal fails for about one seed in ten at `fdim` = 1.6: too few stars are
 left once the sphere is cut out (see `src/ics/FRACTAL_README.md`).
