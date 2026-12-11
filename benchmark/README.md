@@ -332,6 +332,16 @@ the snapshots, which are all kept (kira's in `kira_eta*.dyn`, HENDOS's in
 `hendos_direct_eta*/data/`); bring them back with the `.systems` and
 `.orbits` files of the initial conditions (`run/data/bench_fractal_mult_1k_s*`).
 
+## Initial conditions that fail
+A fractal fails for about one seed in ten at `fdim` = 1.6: too few stars are
+left once the sphere is cut out (see `src/ics/FRACTAL_README.md`).
+`run_benchmarks.sh` then tries `makeics` again with its seed + 1000, + 2000,
+... (`ICTRIES`, default 5), and says so; the seed used is in
+`results/ics_<name>_s<seed>.seed`. Every code reads the same file, so all get
+the same stars, and `addmultiples.py` always uses the test's own seed. The
+generator itself is not changed, so the seeds that worked before give the same
+stars as before.
+
 ## NBODY6
 
 Classic NBODY6 (Aarseth 1999, 2003; the version in `nbody6.tar.gz`, not

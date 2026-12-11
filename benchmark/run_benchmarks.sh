@@ -91,6 +91,7 @@ THREADS=${THREADS:-1}
 MAKE=${MAKE:-1}
 FORCE=${FORCE:-0}
 REDO=${REDO:-0}       # 1: run again tests that have already finished
+ICTRIES=${ICTRIES:-5} # tries at making a test's initial conditions (makeics seed + 1000 each)
 
 # >>> CHANGE HERE: the tests - name, tend (Myr), HENDOS modes
 QUICK=(  "plummer_eq_1k   2  direct neighbours" )
@@ -197,20 +198,38 @@ for t in "${TESTS[@]}"; do
         [ -f "$RUN/$ic" ] && continue
         mk=$ic
         [[ $name == *mult* ]] && mk=${ic%.dat}_sys.dat         # makeics makes the systems
-        sed -e "s|^\( *seed *=\).*|\1 $seed|" -e "s|^\( *outfile *=\).*|\1 '$mk'|" \
-            "$BENCH/ics/$name.nml" > "$BENCH/results/ics_${name}_s$seed.nml"
-        if (cd "$RUN" && ./makeics "$BENCH/results/ics_${name}_s$seed.nml" \
-                > "$BENCH/results/ics_${name}_s$seed.log" 2>&1) && [ -f "$RUN/$mk" ] \
-                && [[ $name == *mult* ]]; then
-            (cd "$RUN" && python3 "$BENCH/addmultiples.py" "$mk" "$ic" --seed "$seed" \
-                >> "$BENCH/results/ics_${name}_s$seed.log" 2>&1) || rm -f "$RUN/$ic"
-        fi
+        log="$BENCH/results/ics_${name}_s$seed.log"
+        : > "$log"
+        # A fractal fails for about one seed in ten at fdim 1.6 (too few stars
+        # left in the sphere - see FRACTAL_README.md). Then makeics is tried
+        # again with its seed + 1000, + 2000, ... (up to ICTRIES times); the
+        # seed used is in the log and in results/ics_<name>_s<seed>.seed.
+        # Every code reads the same file, so they all get the same stars.
+        # addmultiples.py always uses the test's own seed.
+        for try in $(seq 0 $((ICTRIES - 1))); do
+            gseed=$((seed + 1000 * try))
+            rm -f "$RUN/$mk" "$RUN/$ic"
+            sed -e "s|^\( *seed *=\).*|\1 $gseed|" -e "s|^\( *outfile *=\).*|\1 '$mk'|" \
+                "$BENCH/ics/$name.nml" > "$BENCH/results/ics_${name}_s$seed.nml"
+            echo "=== makeics with seed $gseed" >> "$log"
+            (cd "$RUN" && ./makeics "$BENCH/results/ics_${name}_s$seed.nml" >> "$log" 2>&1)
+            [ -f "$RUN/$mk" ] || continue
+            if [[ $name == *mult* ]]; then
+                (cd "$RUN" && python3 "$BENCH/addmultiples.py" "$mk" "$ic" --seed "$seed" \
+                    >> "$log" 2>&1) || rm -f "$RUN/$ic"
+            fi
+            [ -f "$RUN/$ic" ] && break
+        done
         if [ ! -f "$RUN/$ic" ]; then
-            # (a fractal can fail for some seeds - see FRACTAL_README.md)
-            echo "  ** could not make $ic - see results/ics_${name}_s$seed.log; test skipped"
+            echo "  ** could not make $ic in $ICTRIES tries - see results/ics_${name}_s$seed.log; test skipped"
             FAILED+=("${name}_s$seed")
         else
-            echo "  made $ic"
+            echo "$gseed" > "$BENCH/results/ics_${name}_s$seed.seed"
+            if [ "$gseed" = "$seed" ]; then
+                echo "  made $ic"
+            else
+                echo "  made $ic (makeics seed $gseed: seed $seed left too few stars in the sphere)"
+            fi
         fi
     done
 done
