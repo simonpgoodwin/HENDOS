@@ -702,6 +702,64 @@ def read_nbody6_snapshots(path, n, hendos_id, u, rcm, vcm, deltat=None):
     return snaps, bad, shifted
 
 
+def nbody6_first_snapshot(n0, h0, icfile):
+    """Compare NBODY6's t = 0 snapshot (n0, in HENDOS id order) with the
+    initial conditions (h0). Every star must be where it was put, except the
+    two stars of a primordial pair that NBODY6 writes at another phase of
+    the same orbit (its unperturbed and slowed-down KS binaries are written
+    at their own KS time, seen 11 Dec): for those the pair's relative energy
+    and angular momentum must agree to 1e-9 and its centre of mass to 1e-6.
+    Returns (ok, largest position and velocity differences - of the stars
+    that fail if any do, else of all but those pairs - and the number of
+    pairs at another phase)."""
+    k0 = np.argsort(h0.id)
+    m, x, v = h0.m[k0], h0.pos[k0], h0.vel[k0]
+    dx = np.abs(n0.pos - x).max(1)
+    dvv = np.abs(n0.vel - v).max(1)
+    xs, vs = np.abs(x).max(), np.abs(v).max()
+    bad = (dx > 1e-9 * xs) | (dvv > 1e-9 * vs) | (np.abs(n0.m - m) > 1e-12 * m.max())
+    nphase = 0
+    phased = np.zeros(len(m), bool)
+    path = icfile + '.systems'
+    if bad.any() and os.path.exists(path):
+        d = np.loadtxt(path, dtype=int, comments='#', ndmin=2)
+        where = {int(i): k for k, i in enumerate(n0.id)}
+        pair = {}
+        for star, sy, place in d:
+            if place in (1, 2):
+                pair.setdefault(int(sy), {})[int(place)] = where[int(star)]
+        for sy, pp in pair.items():
+            if len(pp) != 2:
+                continue
+            i, j = pp[1], pp[2]
+            if not (bad[i] or bad[j]):
+                continue
+            mi, mj = m[i], m[j]
+            mt = mi + mj
+            cm0 = (mi * x[i] + mj * x[j]) / mt
+            cm1 = (mi * n0.pos[i] + mj * n0.pos[j]) / mt
+            cv0 = (mi * v[i] + mj * v[j]) / mt
+            cv1 = (mi * n0.vel[i] + mj * n0.vel[j]) / mt
+            r0, r1 = x[j] - x[i], n0.pos[j] - n0.pos[i]
+            u0, u1 = v[j] - v[i], n0.vel[j] - n0.vel[i]
+            e0 = 0.5 * u0 @ u0 - G_PHYS * mt / np.sqrt(r0 @ r0)
+            e1 = 0.5 * u1 @ u1 - G_PHYS * mt / np.sqrt(r1 @ r1)
+            h0v, h1v = np.cross(r0, u0), np.cross(r1, u1)
+            # the centre of mass may have moved on a little too, if the pair's
+            # own time is a little past 0 (one pair: 5e-7 N-body units)
+            same = (np.abs(cm1 - cm0).max() < 1e-6 * xs and np.abs(cv1 - cv0).max() < 1e-6 * vs
+                    and abs(e1 - e0) < 1e-9 * abs(e0)
+                    and np.abs(h1v - h0v).max() < 1e-9 * np.sqrt(h0v @ h0v))
+            if same:
+                bad[i] = bad[j] = False
+                phased[i] = phased[j] = True
+                nphase += 1
+    rest = bad if bad.any() else ~phased
+    d0 = float(dx[rest].max())
+    dv0 = float(dvv[rest].max())
+    return (not bad.any()), d0, dv0, nphase
+
+
 def read_systems(icfile, ids):
     """The system number of each star of an initial conditions file with
     multiples (the file <icfile>.systems written by addmultiples.py), in
@@ -940,13 +998,15 @@ def check(a, out, units, ic, e0, dt):
                 h0 = read_snapshot(a.icfile)
                 n0, k0 = nsnaps[0], np.argsort(h0.id)
                 if n0.time == 0.0 and n0.n == h0.n:
-                    d0 = np.abs(n0.pos - h0.pos[k0]).max()
-                    dv = np.abs(n0.vel - h0.vel[k0]).max()
-                    scale = np.abs(h0.pos).max()
-                    good &= report(d0 < 1e-9 * scale and dv < 1e-9 * np.abs(h0.vel).max(),
-                                   "NBODY6's first snapshot is the initial conditions "
+                    ok0, d0, dv, nphase = nbody6_first_snapshot(n0, h0, a.icfile)
+                    good &= report(ok0, "NBODY6's first snapshot is the initial conditions "
                                    '(largest differences %.1e pc, %.1e km/s) - so the units '
                                    'go in and come out correctly' % (d0, dv))
+                    if nphase:
+                        print('   note  %d binary(ies) at another phase of the same orbit at '
+                              't = 0 (same energy and angular momentum to 1e-9, centre of '
+                              'mass to 1e-6): NBODY6 writes some KS binaries at their own '
+                              'KS time, not the output time' % nphase)
                 en = total_energy(nl.m, nl.pos, nl.vel, G_PHYS)
                 good &= report(abs(en - e0) < 1e-3 * abs(e0),
                                'NBODY6 energy error %.2e of the total (should be small)'

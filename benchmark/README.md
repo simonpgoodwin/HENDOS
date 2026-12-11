@@ -332,6 +332,23 @@ the snapshots, which are all kept (kira's in `kira_eta*.dyn`, HENDOS's in
 `hendos_direct_eta*/data/`); bring them back with the `.systems` and
 `.orbits` files of the initial conditions (`run/data/bench_fractal_mult_1k_s*`).
 
+**NBODY6 on the multiples** (11 December, the check on seed 1). Two things:
+
+1. Its t = 0 snapshot had 9 of its 332 primordial pairs at another phase of
+   the same orbit (energy and angular momentum the same to 1e-12, centre of
+   mass the same, or moved on by about 5e-7 N-body time units). NBODY6 writes
+   some KS binaries at their own KS time, not the output time. The check now
+   accepts such pairs (orbit the same to 1e-9, centre of mass to 1e-6) and
+   says how many there were; every other star must still be exact.
+2. It lost 1.8e-4 of the total energy (4e-3 of the cluster's own) in the first
+   0.125 Myr, against HENDOS's 2e-6 of the total; NBODY6's own check
+   (DETOT in its log) agrees with ours to all the digits it prints, so this is
+   NBODY6's and not our reading. Its log is busy with chains, chain escapes,
+   recoils, a KSRECT warning and floating-point exceptions. `mscan_nbody6`
+   changes one setting at a time over that first 0.125 Myr: ETAI 0.005 and
+   0.0025, ETAU 0.05, no slow-down, Aarseth's GMIN 1e-6, no triple, quad,
+   chain or merger search (`KZ(15)=0`), and all the accuracy settings at once.
+
 ## Initial conditions that fail
 A fractal fails for about one seed in ten at `fdim` = 1.6: too few stars are
 left once the sphere is cut out (see `src/ics/FRACTAL_README.md`).

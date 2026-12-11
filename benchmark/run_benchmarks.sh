@@ -12,6 +12,8 @@
 #                                  changed at a time: what sets its energy floor
 #   ./run_benchmarks.sh etar_nbody6  NBODY6 with ETAR = ETAI/2, /4, /8 (seeds 1-3)
 #   ./run_benchmarks.sh floor_nbody6 NBODY6's KS settings, one at a time (seeds 1-3)
+#   ./run_benchmarks.sh mscan_nbody6 NBODY6 on the multiples (seed 1, 0.125 Myr),
+#                                  one setting at a time
 #   ./run_benchmarks.sh big        the standard set plus 16,000 stars (many hours)
 #   ./run_benchmarks.sh check      only build, make the stars and run the check
 #   ./run_benchmarks.sh multiples_hendos  the same with HENDOS alone (eta 0.02,
@@ -144,6 +146,16 @@ FLOORN=( "plummer_eq_1k:n6f_base    2  direct | --skip-kira --skip-hendos --nbod
          "plummer_eq_1k:n6f_gmin    2  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.01 --nbody6-etar 0.25 --nbody6-gmin 1e-9"
          "plummer_eq_1k:n6f_all     2  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.01 --nbody6-etar 0.25 --nbody6-etau 0.05 --nbody6-kz 26=0 --nbody6-gmin 1e-9"
          "plummer_eq_1k:n6f_nb200   2  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.01 --nbody6-etar 0.25 --nbody6-nnbmax 200 --nbody6-kz 40=0" )
+# mscan_nbody6: on the multiples NBODY6 lost 1.8e-4 of the total energy (4e-3
+# of the cluster's own) in its first 0.125 Myr, and its own check agrees
+# (11 Dec). Seed 1, 0.125 Myr, one setting changed at a time (ETAI 0.01)
+MSCANN=( "fractal_mult_1k:n6m_base    0.125  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.01 --nout 2"
+         "fractal_mult_1k:n6m_eta     0.125  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.005 0.0025 --nout 2"
+         "fractal_mult_1k:n6m_etau    0.125  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.01 --nout 2 --nbody6-etau 0.05"
+         "fractal_mult_1k:n6m_noslow  0.125  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.01 --nout 2 --nbody6-kz 26=0"
+         "fractal_mult_1k:n6m_gmin6   0.125  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.01 --nout 2 --nbody6-gmin 1e-6"
+         "fractal_mult_1k:n6m_nomult  0.125  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.01 --nout 2 --nbody6-kz 15=0"
+         "fractal_mult_1k:n6m_all     0.125  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.005 --nout 2 --nbody6-etau 0.05 --nbody6-kz 26=0" )
 MULTN=(    "fractal_mult_1k:nbody6  5  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.02 0.01 --nout 40" )
 MULT=(     "fractal_mult_1k        5  direct | --eta-hendos 0.02 --eta-kira 0.1 --nout 40"
            "fractal_mult_1k:tight  5  direct | --eta-hendos 0.01 --eta-kira 0.05 --nout 40" )
@@ -161,8 +173,9 @@ case "$SET" in
     scan_nbody6) TESTS=("${SCANN[@]}"); SEEDS="1" ;;
     etar_nbody6) TESTS=("${ETARN[@]}") ;;
     floor_nbody6) TESTS=("${FLOORN[@]}") ;;
+    mscan_nbody6) TESTS=("${MSCANN[@]}"); SEEDS="1" ;;
     multiples_nbody6) TESTS=("${MULTN[@]}") ;;
-    *) echo "usage: $0 [quick|quick_petar|quick_nbody6|scan_nbody6|etar_nbody6|floor_nbody6|standard|big|check|multiples|multiples_hendos|multiples_petar|multiples_nbody6]"; exit 1 ;;
+    *) echo "usage: $0 [quick|quick_petar|quick_nbody6|scan_nbody6|etar_nbody6|floor_nbody6|mscan_nbody6|standard|big|check|multiples|multiples_hendos|multiples_petar|multiples_nbody6]"; exit 1 ;;
 esac
 
 echo "=============================================================================="
