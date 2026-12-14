@@ -326,6 +326,8 @@ Closing and opening
   `NFEWFAC` is at the top of the file.
 - `bincheck(t8,tnow)` - after each block: changes, freezes, opens and closes
   groups among the bodies that have just stepped.
+  Two groups are tried as one from `GGMERGE` (0.1) `gfew`; a group is opened
+  for another only above `gfew` (see the comment in `bincheck`).
 - `binstart(tnow)` - closes binaries and makes regularised groups in the
   initial conditions.
 

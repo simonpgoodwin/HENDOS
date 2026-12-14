@@ -69,7 +69,12 @@ namelists):
 - How sensitive the results are to `gfew`.
 - The cost of setting up regularised groups (`arsetup`).
 - A regularised group sees a nearby group as a point mass until the two are
-  merged or split (README, "Known limits").
+  merged or split (README, "Known limits"). Since 14 December the merge is
+  tried from `GGMERGE` = 0.1 `gfew`, which removed the largest error on seed 1
+  of the multiples (see `regularisation_log.md`). The full cure, each group's
+  stars resolved in the other's force (in the AR integration too), is a much
+  bigger change; do it only if the multiples ensembles still show such
+  jumps. Check `GGMERGE` on more seeds (`multiples_hendos`).
 - With the tree at 16k stars, many groups are made: check why.
 - Measure the break-even points of the neighbour scheme (200 stars) and of
   the regularised groups (`NFEWFAC`) on real timings.

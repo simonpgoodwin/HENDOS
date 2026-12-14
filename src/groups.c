@@ -98,6 +98,9 @@
 #define GMULT 5.0    /* >>> CHANGE HERE: a multiple made from a group and other bodies is
                         made if its gamma < GMULT * gfew (others: < gfew); it is opened
                         at 10 gfew */
+#define GGMERGE 0.1    /* >>> CHANGE HERE: two groups are tried as one (few(g+g)) once one
+                          perturbs the other by more than GGMERGE * gfew; one is opened
+                          only above gfew (see bincheck) */
 #define PLUNGE 1.0e-3  /* >>> CHANGE HERE: an unbound pair is regularised only if its
                           pericentre < PLUNGE * its separation (see pairstate) */
 
@@ -797,7 +800,8 @@ static void opengroup(int i, int64_t t8, double tnow, int *nm, int *list)
  * regularised pair, which watches for it, or with fewbody off it is left
  * in the main integration, and collcheck merges the stars (or stops the
  * run) when they actually meet - not before. */
-static int grpworst(const double xc[3], double mb, double sz, int nex, const int *ex, double tnow);
+static int grpworst(const double xc[3], double mb, double sz, int nex, const int *ex, double tnow,
+                    double thr);
 
 static int pairstate(int i, int j, double tnow)
 {
@@ -830,7 +834,7 @@ static int pairstate(int i, int j, double tnow)
         if (gapo < gclose && !collide) return 1;
     }
     if (!fewbody || gam >= gfew) return 0;
-    if (grpworst(xc, mb, rn, 0, NULL, tnow) >= 0) return 0;   /* (see grpworst) */
+    if (grpworst(xc, mb, rn, 0, NULL, tnow, gfew) >= 0) return 0;   /* (see grpworst) */
     return 2;
 }
 
@@ -870,7 +874,8 @@ static double grpbound(int k, int j, double tnow)
  * left out, and it grows with the size of EACH. The group that perturbs a
  * (possible) group of mass mb and size sz at xc most, measured with both
  * sizes, g = 2 (sz + s_j)^3 m_j / (mb d^3); groups whose c.o.m. is one of
- * the nex bodies in ex are left out. Returns its c.o.m. slot if g > gfew,
+ * the nex bodies in ex are left out. Returns its c.o.m. slot if g > thr
+ * (gfew, except for the merging test in bincheck),
  * otherwise -1. Only groups no wider than this one count: when two groups
  * cannot be made one, it is the WIDER that is opened - its stars then see
  * the tighter one exactly, through its perturber list - and never a hard
@@ -882,10 +887,11 @@ static double grpbound(int k, int j, double tnow)
  * (Found in cold fractals: two pairs 0.008 pc across, 0.015 pc apart, cost
  * 2e-3 of the energy; the test was made only with the nearest body, and
  * a single star was nearer.) */
-static int grpworst(const double xc[3], double mb, double sz, int nex, const int *ex, double tnow)
+static int grpworst(const double xc[3], double mb, double sz, int nex, const int *ex, double tnow,
+                    double thr)
 {
     int jw = -1;
-    double gw = gfew;
+    double gw = thr;
     for (int kk = 0; kk < nbin; kk++) {
         int j = bcm[kk], skip = 0;
         if (j < 0 || j >= n) continue;
@@ -1091,7 +1097,7 @@ static int tryfew(int nb, const int *bod, int64_t t8, double tnow)
     /* nor if another group would open it at once (grpworst, the same
      * test as in bincheck): found making and opening the same triple
      * 22,000 times in 0.2 Myr */
-    if (grpworst(xc, mt, gsize, nb, bod, tnow) >= 0) return 0;
+    if (grpworst(xc, mt, gsize, nb, bod, tnow, gfew) >= 0) return 0;
     /* would it pay? */
     if (n < NFEWFAC * nm * (nm - 1)) {
         int stable, i1, i2, i3;
@@ -1203,10 +1209,22 @@ void bincheck(int64_t t8, double tnow)
          * in cold fractals: two regularised binaries that met as point
          * masses until gamma = 0.1 put errors of 2e-4 to 5e-4 into the
          * energy.) Its stars cannot be made a group again while the other
-         * group is that close, because its gamma alone is then above gfew. */
+         * group is that close, because its gamma alone is then above gfew.
+         * The merge is tried from GGMERGE gfew: the energy left out when
+         * they meet as point masses grows about as d^-5, and it all becomes
+         * error at the merge. (Found in a cool fractal with primordial
+         * multiples: two hard binaries of 89 and 25 Msun, merged at gfew,
+         * put -1.7e-6 of the total energy (94% of the run's error, 4e-5 of
+         * the cluster's) in at that moment - the quadrupole-quadrupole
+         * energy, computed at the merge, was -1.67e-6. With GGMERGE 0.3 or
+         * 0.1 the run's error fell 4-6 fold at no cost; 0.03 was no
+         * better.) But a group is opened only above gfew, as before: opened
+         * at GGMERGE gfew, its stars are made a pair again at once (that
+         * test is at gfew) and the two thrash (found: 25,000 open-close
+         * events in 0.008 Myr). */
         if (fewbody && mode == 2) {
             /* any group, on any block, measured with both sizes (grpworst) */
-            int j = grpworst(rp[i], m[i], gs, 1, &i, tnow);
+            int j = grpworst(rp[i], m[i], gs, 1, &i, tnow, GGMERGE * gfew);
             if (j >= 0) {
                 int two[2] = {i, j};
                 dbgbefore(tnow);
@@ -1214,12 +1232,15 @@ void bincheck(int64_t t8, double tnow)
                     dbgafter("few(g+g)", tnow);
                     break;
                 }
-                /* they cannot be one group: this one is opened, so that
-                 * the other sees its stars, exactly, as single stars */
-                dbgbefore(tnow);
-                opengroup(i, t8, tnow, &nm, list);
-                dbgafter("open-gg", tnow);
-                break;
+                /* they cannot be one group: if the other perturbs this one
+                 * by more than gfew, this one is opened, so that the other
+                 * sees its stars, exactly, as single stars */
+                if (GGMERGE >= 1.0 || grpworst(rp[i], m[i], gs, 1, &i, tnow, gfew) >= 0) {
+                    dbgbefore(tnow);
+                    opengroup(i, t8, tnow, &nm, list);
+                    dbgafter("open-gg", tnow);
+                    break;
+                }
             }
         }
         /* changes of kind: no slots change, so several may be done */

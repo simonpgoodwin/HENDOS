@@ -577,3 +577,40 @@ accident during 16k seed 2.
   with direct summation or neighbours. Not understood yet; the tree is
   meant for large associations, not the main use, so it is left as an
   open item.
+
+## Addendum, 14 December: groups that meet are merged earlier (`GGMERGE`)
+HENDOS's own error on the multiples benchmark (cool fractal, 1000 stars,
+primordial binaries and triples), seed 1, direct summation, eta 0.01, to
+0.125 Myr: 1.9e-6 of the total energy, 4.6e-5 of the cluster's (systems as
+points). With `HENDOS_DEBUG=1`, 2204 group events to 0.0156 Myr, of which
+**one** gave -1.68e-6 - 94% of the whole run's error: a few(g+g) merge, at
+t = 0.01058 Myr, of two hard binaries of 89 and 25 Msun (sizes 2.3e-4 and
+8e-5 pc, 2e-3 pc apart; the larger one's binding energy is comparable to
+the cluster's).
+
+The cause is the known point-mass limit, not the merge: until they merge,
+each group's stars feel the other only as a c.o.m., so their quadrupole-
+quadrupole interaction is in neither the dynamics nor the energy, and at
+the merge it all becomes error. Computed at the merge from all four stars,
+the exact interaction less the one HENDOS was using is -1.669e-6 of |E|,
+against the -1.679e-6 jump seen.
+
+It grows about as d^-5 as they approach, so the merge is now tried from
+`GGMERGE` gfew (a constant in `groups.c`), the opening still at gfew. Same
+run (one core):
+
+| merge tried from | max dE/|E| (total) | time |
+|---|---|---|
+| gfew (before) | 1.95e-6 | 134 s |
+| 0.3 gfew | 4.2e-7 | 133 s |
+| 0.1 gfew (now) | 3.4e-7 | 131 s |
+| 0.03 gfew | 5.0e-7 | 132 s |
+
+The interval with the merge went from -1.69e-6 to -4.8e-8; what is left is
++-1e-8 to 1e-7 per interval from the many small events. Opening at
+GGMERGE gfew as well thrashed: the opened group's stars are made a pair
+again at once (that test is at gfew) - 25,000 open-close events in 0.008 Myr.
+
+One seed so far (no `makeics` where this was done); to be checked on the
+`multiples_hendos` ensemble. The 25 tests pass. The full cure, resolving
+each group's stars in the other's force, is a to-do.

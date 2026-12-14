@@ -412,8 +412,10 @@ Known limits of the new parts:
   (about 1e-6 of the binary's energy in a flyby with the old 1e-5, 1e-8 with
   1e-6; the regularised treatment alone gets 1e-10);
 - a regularised group sees another group nearby as a point mass, until
-  the other's own perturbation passes `gfew` and the two are merged or one
-  is split up;
+  the other's own perturbation passes 0.1 `gfew` and the two are merged (or,
+  above `gfew`, one is split up); the interaction left out until then
+  becomes error at the merge (a few 1e-7 of the energy in a cool fractal
+  with primordial multiples; see `docs/regularisation_log.md`);
 - perturber lists are found by an O(N) search, which with the tree at large N
   will cost more than the tree force for groups that step often;
 - mergers conserve mass and momentum, with no mass loss, kick or change of

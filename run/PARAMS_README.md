@@ -479,8 +479,9 @@ its nearest neighbour in (a binary meeting a star becomes a group of three),
 and if that would not be isolated it is split back into its stars. Two
 groups that meet see each other only as point masses, so a group whose
 nearest neighbour is another group takes it in as soon as that group alone
-perturbs it by more than `gfew` (two binaries meeting become a group of four),
-or, if the four would not be isolated, the wider of the two is split back
+perturbs it by more than 0.1 `gfew` (two binaries meeting become a group of
+four; `GGMERGE` in `src/groups.c`), or, if the four would not be isolated
+and that group perturbs it by more than `gfew`, the wider of the two is split back
 into its stars (the tighter one stays a group; its neighbours see it
 exactly, through its perturber list). The sizes of both groups are counted,
 every group is looked at (not only the nearest body), and this is checked
@@ -488,7 +489,11 @@ whichever block the other group is on. A group made by a group
 meeting another body need only have gamma below 5 `gfew` (`GMULT` in
 `src/groups.c`): in dense sub-clumps two hard binaries are never isolated
 together to `gfew`, and being split instead cost up to 1e-3 of the energy
-each time. Because
+each time. Merging only at `gfew` left two hard, massive binaries meeting as
+point masses long enough that the energy of their left-out interaction,
+which becomes error at the merge, was 4e-5 of a cool fractal cluster's
+energy; trying the merge from 0.1 `gfew` cut the run's error 4-6 fold at no
+cost (see `docs/regularisation_log.md`, 14 December). Because
 the perturbers are treated properly, a regularised group can be quite
 strongly perturbed and still be accurate; what `gfew` sets is mainly how
 early a close encounter is taken out of the main calculation. (It was 1e-5
