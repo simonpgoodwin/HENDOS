@@ -11,6 +11,9 @@ several ways (direct sums, the neighbour scheme, the tree, with or without
 regularised groups), so it is run in one or more *modes*, and each mode is a
 curve of its own.
 
+The results so far, code by code, are gathered in `../docs/comparisons.md`,
+which is updated as new benchmarks come in.
+
 **Keep this file up to date: if the scripts or what they measure change,
 change this in the same edit.**
 
