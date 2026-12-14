@@ -61,7 +61,7 @@ HENDOS/
     README.md            what it is, how to build it, what changed
     src/, run/Makefile   its source, routine guide and Makefile
   HENDOS_logo.jpg        the HENDOS logo
-  docs/                  notes on the methods (LaTeX)
+  docs/                  notes on the methods (LaTeX), the regularisation log, TODO.md
     larson.tex, .pdf     how the Larson fractals match the size-linewidth relation
     tidal.tex, .pdf      the Galactic tidal field and how it is integrated
 ```
@@ -394,6 +394,7 @@ The break-even values of the neighbour scheme (200 stars) and of
 regularised groups (`NFEWFAC`) have not yet been measured on real timings.
 HENDOS has been compared with kira and PeTar (`benchmark/`), and checked
 against NBODY6 over one output interval.
+What is still to be done is listed in `docs/TODO.md`.
 The initial conditions generator (Fortran) and the archived Fortran N-body
 code have not been compiled here, because there is no Fortran compiler in
 this environment.
