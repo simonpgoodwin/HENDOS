@@ -135,3 +135,4 @@ human sense.
 | 14 Dec | 11:02 | 11:02-11:07 | GGMERGE = 0.1 made standard in groups.c (merge of two groups tried from 0.1 gfew, opening still at gfew); seed 1 reproduced (3.4e-7), 25 tests pass; READMEs, TODO and regularisation log updated (stale project copies of the READMEs and groups.c replaced); 95e61d3, tarball |
 | 14 Dec | 11:51 | 11:51-11:52 | 95e61d3 built on the user's machine: 25/25 tests pass there too |
 | 14 Dec | 16:50 | 16:50-16:53 | summary of how HENDOS compares with kira, PeTar and NBODY6 so far (Plummer spheres, fractals, multiples), with what is still to run |
+| 14 Dec | 16:55 | 16:55-17:00 | docs/comparisons.md written (also a project doc, linked from the READMEs): HENDOS against kira, NBODY6 and PeTar so far, gaps, working conclusion; to be kept up to date (ce9a5f4) |
