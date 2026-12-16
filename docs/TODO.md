@@ -54,6 +54,11 @@ namelists):
   generator, and settle the points listed in `ICS_README.md`.
 
 ## Benchmarks
+- Running over Christmas (from about 19 December, `benchmark/christmas.sh`):
+  the rest of `multiples_nbody6`, `multiples_hendos_gg`, the PeTar tree-step
+  scan and `multiples_petar`, then the multiples at 2k and 4k stars and to
+  10 Myr. When it is back: read `results/christmas/status.txt` and
+  `results/summary.txt`, and update `docs/comparisons.md`.
 - NBODY6 on the multiples (`multiples_nbody6`, 19 clusters, ETAI 0.01 and
   0.0025): running since 11 December; then compare with `multiples_hendos`.
 - Seed 12 of the multiples: its initial conditions failed on 11 December;

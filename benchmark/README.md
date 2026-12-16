@@ -43,6 +43,8 @@ NBODY6=/path/to/nbody6_bench/Ncode/nbody6 ./run_benchmarks.sh quick_nbody6
                                  one small test against NBODY6 (a few minutes)
 NBODY6=/path/to/nbody6_bench/Ncode/nbody6 ./run_benchmarks.sh multiples_nbody6
                                  cool fractals with primordial multiples, NBODY6 (days)
+./christmas.sh                   all the outstanding sets, several at once, unattended
+                                 (see "A fortnight unattended")
 ./run_benchmarks.sh multiples_hendos
                                  the same with HENDOS alone (days)
 KIRA=/path/to/kira, with:
@@ -372,6 +374,67 @@ the snapshots, which are all kept (kira's in `kira_eta*.dyn`, HENDOS's in
    slow-down made it worse here, which I cannot explain from outside NBODY6.
    `KZ(15)=0` changed nothing at all (chains still come in through `KZ(30)`).
    So `multiples_nbody6` runs ETAI 0.01 and 0.0025 with the defaults.
+
+## A fortnight unattended: `christmas.sh`
+Every set above runs one run after another on one core. `christmas.sh` runs
+a whole list of them, several at once (`NJOBS`, standard 4: one core each),
+most important first, for as long as they take, without anyone watching. It
+was written for the Christmas break of 2026. In tcsh:
+```
+cd HENDOS/benchmark
+nohup ./christmas.sh >& christmas.log &
+cat results/christmas/status.txt          every job: waiting, running, done, failed, timeout
+cat results/christmas/driver.log          what happened, and when
+```
+What it does, in order:
+1. builds the code once, makes every test's initial conditions, and runs
+   each other code's check once. A code that cannot be found, does not run,
+   or whose units or snapshots are wrong loses its jobs; one that fails the
+   check only on accuracy is written in the log as a WARNING and its jobs
+   still run (an inaccurate code is a result, not a fault);
+2. works down its job list (`jobs_list` at the top of the script; or
+   `JOBSFILE=file` of lines `set test seed hours`), one call of
+   `run_benchmarks.sh` per test and seed, `NJOBS` at a time;
+3. kills a job that runs longer than its limit (the last number of its
+   line), so a stuck run cannot hold a core for a fortnight, and marks it
+   `timeout` (not tried again unless `TRYTIMEOUTS=1`).
+
+The list (December 2026), most important first:
+- `quick_petar`: PeTar's tree step on the quick Plummer spheres (minutes);
+- seed by seed, 1-20: `multiples_nbody6` (the rest of it),
+  `multiples_hendos_gg` at eta 0.02 (HENDOS with GGMERGE, into new
+  directories, `_hendos_gg`), `multiples_petar` with PeTar's own tree step;
+- then the tight settings: HENDOS at eta 0.01, PeTar at a quarter of the
+  tree step;
+- the multiples cluster with twice and four times as many systems
+  (`mult2k_*`, 10 seeds; `mult4k_*`, 5 seeds; HENDOS with neighbours,
+  PeTar), from `ics/fractal_mult_2k.nml` and `_4k.nml` (same radius, so
+  denser);
+- `long_hendos`: the 1k multiples to 10 Myr (10 seeds).
+
+It can be stopped and started again: the same command carries on, and
+nothing finished is run again (a run stopped part way starts again). It does
+not restart itself after a reboot. Only one copy runs at once.
+
+If the older `multiples_nbody6` (started by hand, in the old copy of HENDOS,
+`OLD`, standard `/local/spg/backed_up_on_astro3/hendos/HENDOS`) is still
+running, `christmas.sh` leaves it alone, uses one core fewer, starts no
+NBODY6 multiples jobs until it has stopped, and then takes in its finished
+results and the initial conditions they used (only those of the 1k multiples
+of NBODY6 and of the older HENDOS, and never over anything already there), so
+nothing is run twice and every code has the same stars.
+
+Settings: `NJOBS`, `PETAR` and `NBODY6` (standard: the paths on the Sheffield
+machine), `OLD`, `NICE` (10), `MAKE=0` (use the executables already built),
+`JOBSFILE`, `POLL` (seconds between looks, 60), `TRYTIMEOUTS`. With several
+runs at once each is a little slower than alone (shared memory and caches):
+the same for every code, so comparisons stand, but quote absolute times from
+these runs with care.
+
+`run_benchmarks.sh` has three settings for it, usable by hand too:
+`ONLY=ics` (stop after the initial conditions), `ONLY=check` (stop after
+the check), `CHECK=0` (no check), and `TESTNO=n` (only the n-th test of
+the set). Each set's check now goes in `results/check_<set>`.
 
 ## Initial conditions that fail
 A fractal fails for about one seed in ten at `fdim` = 1.6: too few stars are

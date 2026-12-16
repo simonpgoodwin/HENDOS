@@ -21,6 +21,12 @@
 #   ./run_benchmarks.sh multiples_petar   the same with PeTar (PETAR=path): HENDOS's
 #                                  runs come from multiples_hendos, PeTar's here
 #   ./run_benchmarks.sh multiples_nbody6  the same with NBODY6 (NBODY6=path)
+#   ./run_benchmarks.sh multiples_hendos_gg  multiples_hendos with GGMERGE (14 Dec)
+#   ./run_benchmarks.sh mult2k_hendos | mult2k_petar | mult4k_hendos | mult4k_petar
+#                                  the multiples cluster with 2 and 4 times the systems
+#   ./run_benchmarks.sh long_hendos  the 1k multiples to 10 Myr (HENDOS)
+#   ./christmas.sh                 runs the outstanding sets, several at once, for a
+#                                  fortnight unattended (see christmas.sh)
 #   ./run_benchmarks.sh multiples  cool fractals with primordial binaries and
 #                                  triples, an ensemble of 20 (see README.md;
 #                                  a few days on one core). Each member is
@@ -51,6 +57,10 @@
 #   MAKE      0 = use the executables already in ../run, do not run make
 #                                                      [1]
 #   FORCE     1 = carry on even if the check fails     [0]
+#   REDO      1 = run again tests already finished     [0]
+#   ONLY      ics: only make the initial conditions; check: stop after the check
+#   CHECK     0 = skip the check                       [1]
+#   TESTNO    n = run only the n-th test of the set (these three are for christmas.sh)
 #
 # THE TESTS (the table below; times in Myr). Change them here.
 #   name             tend  HENDOS modes             what it tests
@@ -77,23 +87,24 @@ NBODY6=${NBODY6:-nbody6}
 SET=${1:-standard}
 NOKIRA=0; DOCHECK=1
 OTHER=kira                                     # the code HENDOS is compared with
-[ "$SET" = multiples_petar ] && OTHER=PeTar
-[ "$SET" = quick_petar ] && OTHER=PeTar
+[[ $SET == *petar ]] && { OTHER=PeTar; NOKIRA=1; }
 [[ $SET == *nbody6 ]] && { OTHER=NBODY6; NOKIRA=1; }
-[ "$SET" = multiples_hendos ] && OTHER="itself (no other code)"
-[ "$SET" = multiples_hendos ] && { NOKIRA=1; DOCHECK=0; }
-[ "$SET" = multiples_petar ] && NOKIRA=1
-[ "$SET" = quick_petar ] && NOKIRA=1
-if [[ $SET == multiples* ]]; then
-    SEEDS=${SEEDS:-"$(seq -s ' ' 1 20)"}
-else
-    SEEDS=${SEEDS:-"1 2 3"}
-fi
+[[ $SET == *hendos* ]] && { OTHER="itself (no other code)"; NOKIRA=1; DOCHECK=0; }
+case $SET in
+    multiples*)  SEEDS=${SEEDS:-"$(seq -s ' ' 1 20)"} ;;
+    mult2k*|long_hendos) SEEDS=${SEEDS:-"$(seq -s ' ' 1 10)"} ;;
+    mult4k*)     SEEDS=${SEEDS:-"1 2 3 4 5"} ;;
+    *)           SEEDS=${SEEDS:-"1 2 3"} ;;
+esac
 THREADS=${THREADS:-1}
 MAKE=${MAKE:-1}
 FORCE=${FORCE:-0}
 REDO=${REDO:-0}       # 1: run again tests that have already finished
 ICTRIES=${ICTRIES:-5} # tries at making a test's initial conditions (makeics seed + 1000 each)
+ONLY=${ONLY:-}        # ics: stop after making the initial conditions; check: after the check
+CHECK=${CHECK:-1}     # 0: skip the check (christmas.sh does it once, before its jobs)
+TESTNO=${TESTNO:-}    # n: run only the n-th test of the set (christmas.sh)
+[ "$CHECK" = 0 ] && DOCHECK=0
 
 # >>> CHANGE HERE: the tests - name, tend (Myr), HENDOS modes
 QUICK=(  "plummer_eq_1k   2  direct neighbours" )
@@ -160,6 +171,18 @@ MSCANN=( "fractal_mult_1k:n6m_base    0.125  direct | --skip-kira --skip-hendos 
 # energy in 0.125 Myr; ETAR = ETAI/2, ETAU 0.2, slow-down on and GMIN 1e-9 were
 # the best of the settings tried)
 MULTN=(    "fractal_mult_1k:nbody6  5  direct | --skip-kira --skip-hendos --nbody6 $NBODY6 --eta-nbody6 0.01 0.0025 --nout 40" )
+# multiples_hendos_gg: multiples_hendos again with GGMERGE (95e61d3, 14 Dec), into
+# new directories so that the runs of the older code are kept for comparison
+MULTHG=(   "fractal_mult_1k:hendos_gg        5  direct | --skip-kira --eta-hendos 0.02 --nout 40"
+           "fractal_mult_1k:hendos_gg_tight  5  direct | --skip-kira --eta-hendos 0.01 --nout 40" )
+# mult2k_* and mult4k_*: the multiples cluster with twice and four times as many
+# systems (same radius, so denser), HENDOS with neighbours, PeTar with its own
+# tree step; long_hendos: the 1k multiples to 10 Myr (all for christmas.sh)
+M2H=(      "fractal_mult_2k:hendos  5  neighbours | --skip-kira --eta-hendos 0.02 --nout 40" )
+M2P=(      "fractal_mult_2k:petar   5  direct | --skip-kira --skip-hendos --petar $PETAR --petar-dtsoft auto --nout 40" )
+M4H=(      "fractal_mult_4k:hendos  5  neighbours | --skip-kira --eta-hendos 0.02 --nout 40" )
+M4P=(      "fractal_mult_4k:petar   5  direct | --skip-kira --skip-hendos --petar $PETAR --petar-dtsoft auto --nout 40" )
+LONGH=(    "fractal_mult_1k:hendos_gg_10myr  10  direct | --skip-kira --eta-hendos 0.02 --nout 80" )
 MULT=(     "fractal_mult_1k        5  direct | --eta-hendos 0.02 --eta-kira 0.1 --nout 40"
            "fractal_mult_1k:tight  5  direct | --eta-hendos 0.01 --eta-kira 0.05 --nout 40" )
 
@@ -178,8 +201,18 @@ case "$SET" in
     floor_nbody6) TESTS=("${FLOORN[@]}") ;;
     mscan_nbody6) TESTS=("${MSCANN[@]}"); SEEDS="1" ;;
     multiples_nbody6) TESTS=("${MULTN[@]}") ;;
-    *) echo "usage: $0 [quick|quick_petar|quick_nbody6|scan_nbody6|etar_nbody6|floor_nbody6|mscan_nbody6|standard|big|check|multiples|multiples_hendos|multiples_petar|multiples_nbody6]"; exit 1 ;;
+    multiples_hendos_gg) TESTS=("${MULTHG[@]}") ;;
+    mult2k_hendos) TESTS=("${M2H[@]}") ;;
+    mult2k_petar)  TESTS=("${M2P[@]}") ;;
+    mult4k_hendos) TESTS=("${M4H[@]}") ;;
+    mult4k_petar)  TESTS=("${M4P[@]}") ;;
+    long_hendos)   TESTS=("${LONGH[@]}") ;;
+    *) echo "usage: $0 [quick|quick_petar|quick_nbody6|scan_nbody6|etar_nbody6|floor_nbody6|mscan_nbody6|standard|big|check|multiples|multiples_hendos|multiples_hendos_gg|multiples_petar|multiples_nbody6|mult2k_hendos|mult2k_petar|mult4k_hendos|mult4k_petar|long_hendos]"; exit 1 ;;
 esac
+if [ -n "$TESTNO" ]; then
+    [ "$TESTNO" -ge 1 ] && [ "$TESTNO" -le ${#TESTS[@]} ] || { echo "ERROR: TESTNO=$TESTNO, but '$SET' has ${#TESTS[@]} test(s)"; exit 1; }
+    TESTS=("${TESTS[$((TESTNO - 1))]}")
+fi
 
 echo "=============================================================================="
 echo "  HENDOS against $OTHER: '$SET' set, seeds $SEEDS, HENDOS on $THREADS thread(s)"
@@ -250,6 +283,11 @@ for t in "${TESTS[@]}"; do
     done
 done
 
+if [ "$ONLY" = ics ]; then
+    [ ${#FAILED[@]} = 0 ] && exit 0
+    echo "  initial conditions that could not be made: ${FAILED[*]}"; exit 2
+fi
+
 if [[ $SET == *petar ]] && ! command -v "$PETAR" > /dev/null 2>&1 && [ ! -x "$PETAR" ]; then
     echo "ERROR: cannot find PeTar: PETAR is '$PETAR'."
     if [ -L "$PETAR" ]; then
@@ -281,21 +319,27 @@ seed=${SEEDS%% *}
 echo
 echo "checking $OTHER and HENDOS on $(icname "$name" "$seed") ..."
 (cd "$RUN" && python3 "$BENCH/bench.py" "$(icname "$name" "$seed")" --tend "$tend" \
-    --kira "$KIRA" --threads "$THREADS" --out "$BENCH/results/check" --check $extra)
+    --kira "$KIRA" --threads "$THREADS" --out "$BENCH/results/check_$SET" --check $extra)
 ok=$?
 if [ $ok != 0 ] && [ "$FORCE" != 1 ]; then
-    echo "The check failed: stopping. Look at the logs in benchmark/results/check"
+    echo "The check failed: stopping. Look at the logs in benchmark/results/check_$SET"
     echo "(FORCE=1 carries on regardless)."
     exit 1
 fi
 [ "$SET" = check ] && exit $ok
 fi
+[ "$ONLY" = check ] && exit 0
 
 # ---- 4. the benchmarks
 write_summary() {
     summary="$BENCH/results/summary.txt"
+    tmp="$summary.tmp.$$"
     {
-        echo "HENDOS against $OTHER - '$SET' set, seeds $SEEDS, HENDOS on $THREADS thread(s)"
+        if [ -n "${OUTLIST:-}" ]; then
+            echo "HENDOS benchmarks (christmas.sh): every finished test, whichever set; last written by '$SET'"
+        else
+            echo "HENDOS against $OTHER - '$SET' set, seeds $SEEDS, HENDOS on $THREADS thread(s)"
+        fi
         case $SET in
             *nbody6)          echo "NBODY6: $(command -v "$NBODY6" || echo "$NBODY6")    date: $(date '+%Y-%m-%d %H:%M')" ;;
             *petar)           echo "PeTar: $(command -v "$PETAR" || echo "$PETAR")    date: $(date '+%Y-%m-%d %H:%M')" ;;
@@ -305,7 +349,7 @@ write_summary() {
         for d in "$BENCH"/results/*_s*/; do
             [ -f "$d/results.txt" ] && { echo; cat "$d/results.txt"; }
         done
-    } > "$summary"
+    } > "$tmp" && mv -f "$tmp" "$summary"     # whole, even with several runs at once
 }
 for t in "${TESTS[@]}"; do
     read -r name tend modes <<< "${t%%|*}"
@@ -317,6 +361,7 @@ for t in "${TESTS[@]}"; do
     for seed in $SEEDS; do
         [[ " ${FAILED[*]-} " == *" ${name}_s$seed "* ]] && continue
         out="$BENCH/results/${name}_s$seed$tag"
+        [ -n "${OUTLIST:-}" ] && echo "$out" >> "$OUTLIST"     # (christmas.sh)
         # a test already finished (results.json there) is not run again, so
         # the script can be stopped and started again where it left off
         if [ "$REDO" != 1 ] && [ -f "$out/results.json" ]; then

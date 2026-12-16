@@ -1,6 +1,6 @@
 # HENDOS against other codes - what we know so far
 
-*Last updated 14 December 2026 (HENDOS 95e61d3). Kept up to date as the
+*Last updated 16 December 2026. Kept up to date as the
 benchmarks come in: each update changes the text, and adds a line to the
 history at the end.*
 
@@ -124,6 +124,23 @@ fair go.
 **HENDOS over 5 Myr: not yet available** (`multiples_hendos`, to be run
 with 95e61d3).
 
+## Running over Christmas (from about 19 December)
+`benchmark/christmas.sh` runs, four at a time for about a fortnight, most
+important first (see `benchmark/README.md`):
+1. the PeTar tree-step scan on the Plummer spheres;
+2. the 1k multiples, seeds 1-20, at the loose settings of each code: the
+   rest of `multiples_nbody6`, HENDOS with GGMERGE at eta 0.02
+   (`_hendos_gg`) and PeTar with its own tree step;
+3. the same at tight settings: HENDOS at eta 0.01, PeTar at a quarter of the
+   tree step;
+4. the multiples cluster at 2k (10 seeds) and 4k (5 seeds) stars, HENDOS
+   with neighbours and PeTar;
+5. the 1k multiples to 10 Myr, HENDOS, 10 seeds.
+
+My rough guess at the total is 800 core-hours against the 1300 or so
+available. That is very rough, because PeTar's cost on this problem is
+unknown, so 4 and 5 may not finish. Items 1-3 cover gaps 1-3 below.
+
 ## What we don't know yet
 1. **HENDOS over 5 Myr on the multiples.** We have no numbers to put
    beside NBODY6's table, and none since GGMERGE. This is the biggest gap.
@@ -151,6 +168,7 @@ accuracy, but able to go much further. Items 1 and 4 above would turn this
 into a claim we could put in a paper.
 
 ## History of this document
+- 16 December 2026: what runs over Christmas added.
 - 14 December 2026: written, from the benchmarks of 27 November to
   14 December (kira, NBODY6 Plummer and multiples seeds 1-8, PeTar quick
   set, HENDOS seed 1 with GGMERGE).
