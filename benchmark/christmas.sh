@@ -79,7 +79,8 @@ jobs_list() {
     for s in 1 2 3; do echo "quick_petar 1 $s 6"; done
     # the 1k multiples, the loose settings of each code, seed by seed
     for s in $(seq 1 20); do
-        echo "multiples_nbody6 1 $s 30"           # (mostly done already)
+        echo "multiples_nbody6 1 $s 12"           # (seeds 1-8 done: at most 3 h for both
+                                                  #  ETAIs; seed 9 stalled for days, 16 Dec)
         echo "multiples_hendos_gg 1 $s 30"        # HENDOS eta 0.02, with GGMERGE
         echo "multiples_petar 1 $s 48"            # PeTar, its own tree step
     done

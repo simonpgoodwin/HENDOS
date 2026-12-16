@@ -112,7 +112,10 @@ on 14 December):**
 | 7 | 8.5 (6.7e-3 at the end) | 0.14 |
 | 8 | 1.1e-2 | 0.16 |
 
-Wall times were 500-5300 s per run. NBODY6's own energy check agrees, so
+Wall times were 500-5300 s per run. **Seed 9 stalled**: by 16 December its
+log had not changed for several days (which ETAI, and at what time, still to
+be seen). Seeds 9-20 are rerun over Christmas with a 12-hour limit per seed,
+so a seed that hangs again is recorded as a timeout. NBODY6's own energy check agrees, so
 these errors are not an artefact of how we read its output.
 
 Is that a fair fight? Probably not entirely. NBODY6 was built for
@@ -168,7 +171,7 @@ accuracy, but able to go much further. Items 1 and 4 above would turn this
 into a claim we could put in a paper.
 
 ## History of this document
-- 16 December 2026: what runs over Christmas added.
+- 16 December 2026: what runs over Christmas added; NBODY6 seed 9 stalled.
 - 14 December 2026: written, from the benchmarks of 27 November to
   14 December (kira, NBODY6 Plummer and multiples seeds 1-8, PeTar quick
   set, HENDOS seed 1 with GGMERGE).
