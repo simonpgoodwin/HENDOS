@@ -136,3 +136,4 @@ human sense.
 | 14 Dec | 11:51 | 11:51-11:52 | 95e61d3 built on the user's machine: 25/25 tests pass there too |
 | 14 Dec | 16:50 | 16:50-16:53 | summary of how HENDOS compares with kira, PeTar and NBODY6 so far (Plummer spheres, fractals, multiples), with what is still to run |
 | 14 Dec | 16:55 | 16:55-17:00 | docs/comparisons.md written (also a project doc, linked from the READMEs): HENDOS against kira, NBODY6 and PeTar so far, gaps, working conclusion; to be kept up to date (ce9a5f4) |
+| 16 Dec | 10:11-10:13 | 10:11-10:24 | Christmas benchmarks: benchmark/christmas.sh (priority queue of single-seed jobs, 4 at once, time limit per job, status file, restartable, leaves a running old multiples_nbody6 alone and takes in its results), new sets multiples_hendos_gg, mult2k/4k, long_hendos; run_benchmarks.sh ONLY/CHECK/TESTNO; tested with stand-ins (kill, restart, hand-over); READMEs, comparisons, TODO; 6f466bf, tarball |
