@@ -141,3 +141,4 @@ human sense.
 | 16 Dec | 12:06 | 12:06-12:09 | NBODY6 seed 9 confirmed stalled (log unchanged for days): how to stop the old run; christmas.sh NBODY6 job limit 30 -> 12 h; noted in comparisons.md; 2b0d56d, tarball |
 | 16 Dec | 12:07 | 12:07-12:08 | NBODY6 seed 9: process still running, log unchanged for days (step collapse?); save the log tail, stop the old run, start christmas.sh |
 | 17 Dec | 11:03 | 11:03-11:06 | reboot for a security update: how to stop christmas.sh and its jobs cleanly and restart it (>>& because of noclobber), and an optional @reboot crontab line so it restarts itself over Christmas |
+| 23 Dec | 09:09 | 09:09-09:12 | how to get an independent review by a chat that knows nothing of the project (incognito chat, or a new Project with separate memory); code-only tarball (src, run, tests, analysis, READMEs; no docs, benchmarks or archive) and a neutral opening prompt |
