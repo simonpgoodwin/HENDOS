@@ -68,18 +68,37 @@ static void setmember(int k)
  * make the extra initial conditions (makeics with the larger nensemble
  * and ensfirst = the first new member), raise nensemble here and run
  * again. Members that have been run already - those whose log file
- * exists - are left alone and only the new ones are run, so nothing
+ * says they finished - are left alone and only the new ones are run;
+ * members that were started but did not finish are listed as unfinished
+ * and not run (their files exist: restart or delete them), so nothing
  * else has to be changed. (ensfirst in &run does the same by hand:
  * only members ensfirst to nensemble are looked at.) The members of an
  * ensemble need not all have been run with the same nensemble; the
  * analysis tools take the ensemble to be all the members they find.
  * To run a member again, delete its files first.
  */
+/* did the member whose log file is path run to the end? (its log ends
+ * with endinfo's "run <name> finished at t" line; a member killed part way,
+ * or stopped by an error, has a log without it) */
+static int memberfinished(const char *path, const char *name)
+{
+    char line[4 * NSTR], key[2 * NSTR];
+    int done = 0;
+    FILE *f = fopen(path, "r");
+    if (!f) return 0;
+    snprintf(key, sizeof key, "run %s finished at t", name);
+    while (fgets(line, sizeof line, f))
+        if (strstr(line, key)) done = 1;
+    fclose(f);
+    return done;
+}
+
 static void runensemble(const char *exe)
 {
     char name[NSTR], path[3 * NSTR], ic1[NSTR], ic2[NSTR];
     int *todo = xalloc(sizeof(int) * (size_t)nensemble), ntodo = 0, ndone = 0, nmiss = 0,
-        nfail = 0;
+        nfail = 0, nunf = 0;
+    int *unf = xalloc(sizeof(int) * (size_t)nensemble);
     struct stat st;
     const char *redir = restart_ ? ">>" : ">";
     ensname(icfile, 1, ic1);
@@ -97,16 +116,35 @@ static void runensemble(const char *exe)
     for (int k = ensfirst; k <= nensemble; k++) {
         ensname(runid, k, name);
         snprintf(path, sizeof path, "%s%s.log", datadir, name);
-        if (!restart_ && stat(path, &st) == 0) ndone++;
-        else todo[ntodo++] = k;
+        /* a member with a log file has been started before: it is done only if
+         * the log shows it ran to the end (code audit, 23 Dec 2026: a member
+         * killed part way used to be counted as run, and left unfinished) */
+        if (!restart_ && stat(path, &st) == 0) {
+            if (memberfinished(path, name)) ndone++;
+            else unf[nunf++] = k;
+        } else todo[ntodo++] = k;
     }
     if (ndone > 0) {
-        printf("  already run            %14d  (their log files exist: left alone)\n", ndone);
+        printf("  already run            %14d  (they finished: left alone)\n", ndone);
         printf("  to run now             %14d\n", ntodo);
     }
+    if (nunf > 0) {
+        printf(" WARNING: %d member(s) were started before but are UNFINISHED (interrupted, or\n"
+               "          stopped by an error): they are not run now, because their files\n"
+               "          exist. For each, see its .log file; then carry it on with\n"
+               "          restart = .true. (if it wrote a restart file), or delete its files\n"
+               "          (including the .log) to run it again from the start:\n", nunf);
+        for (int q = 0; q < nunf; q++) {
+            ensname(runid, unf[q], name);
+            printf("            member %6d   unfinished   %s%s.log\n", unf[q], datadir, name);
+        }
+    }
     if (ntodo == 0) {
-        printf("  Every member has been run already. To add members raise nensemble; to run one\n");
-        printf("  again delete its files (including its .log file) first.\n");
+        if (nunf > 0)
+            printf("  Nothing else to run: the members above are unfinished.\n");
+        else
+            printf("  Every member has been run already. To add members raise nensemble; to run "
+                   "one\n  again delete its files (including its .log file) first.\n");
         return;
     }
     if (!restart_)
@@ -156,6 +194,9 @@ static void runensemble(const char *exe)
     printf(" ==============================================================================\n");
     printf("  ensemble finished: %d of %d members ran to the end\n", ntodo - nfail, ntodo);
     if (ndone > 0) printf("  (%d members had been run before)\n", ndone);
+    if (nunf > 0)
+        printf("  ** %d member(s) are unfinished from an earlier run and were not run: see the "
+               "WARNING above\n", nunf);
     if (nfail > 0) printf("  ** %d stopped early: look at their log files\n", nfail);
     printf(" ==============================================================================\n");
     if (nfail > 0) exit(1);

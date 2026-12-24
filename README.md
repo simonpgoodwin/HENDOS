@@ -99,7 +99,8 @@ the parameter file with `_e001`, `_e002`, ... added, its screen output goes to
 and which member it is. `./hermite params.nml 7` runs member 7 alone.
 Members can be added later: raise `nensemble` in both files (with `ensfirst`
 set to the first new member in `ics.nml`) and run both programs again; the
-members already run are left alone. `hendosensemble.py` finds the members
+members already run to the end are left alone (members that were started but
+did not finish are listed as unfinished, not skipped as done). `hendosensemble.py` finds the members
 from their file names, however many there are now, and writes, for
 every analysis, the mean, scatter, median and percentiles over the members
 against time, a plot of each, a one-line-per-member summary, and all the

@@ -119,8 +119,14 @@ time. To go from 20 members to 50:
 1. in `ics.nml` set `nensemble = 50` and `ensfirst = 21`, and run `makeics`:
    it writes members 21 to 50 and leaves the files of 1 to 20 alone;
 2. in `params.nml` set `nensemble = 50` and run `hermite` again: the members
-   that have been run already (those whose `.log` file exists) are left alone
-   and only the new ones are run.
+   that have been run already (those whose `.log` file says they finished) are
+   left alone and only the new ones are run.
+
+A member that was started but did not finish (the machine was rebooted, it
+was killed, or it stopped with an error) is listed as **unfinished** and is
+not run again, because its files exist. Carry it on with `restart = .true.`
+if it wrote a restart file, or delete its files (its `.log` too) to run it
+again from the start.
 
 Nothing else must change: the new members are only members of the same
 ensemble if every other parameter is the same as for the first 20. Because
@@ -155,9 +161,14 @@ parameter file as the original run; `tend` may be increased to extend a run
 that has finished. The run then continues exactly as it would have done:
 the restart file holds everything, including timesteps, binaries and the
 energy the run started with, so the energy error keeps counting from the
-original start. The switches `useac` and `fewbody` must be the same as when
-the file was written. A restart file can only be read by the code that wrote
-it (the C code or the archived Fortran). See `trestart` for writing the file.
+original start. `tout`, `kmax`, and the switches `useac`, `fewbody` and
+`closebinaries` must be the same as when the file was written: all times and
+timesteps are counted in ticks of `tout`/2^`kmax`, so a different `tout` would
+give wrong times and overwrite snapshots. The run stops with an error naming
+the one that differs. (Restart files written before 24 December 2026 do not
+record them; the run then only warns.) A restart file can only be read by the
+code that wrote it (the C code or the archived Fortran). See `trestart` for
+writing the file.
 
 ## `&output` - where output goes and how much
 
@@ -205,7 +216,9 @@ How often a restart file is written; 0 means never. It should be a whole
 number of `tout`. The file is also written when the run ends, so the run can
 be extended. Each file replaces the one before, and it is written under a
 temporary name first, so a crash while it is being written never loses the
-previous one. Restart files are only worth having for long runs: they are in
+previous one. If the new file cannot be written in full (a full disk, say),
+the previous one is kept and a WARNING says so; a snapshot or analysis file
+that cannot be written is also reported. Restart files are only worth having for long runs: they are in
 binary, can only be read by HENDOS, and are about 250 bytes per star (more
 with the neighbour scheme). To continue a run from one, set `restart`.
 

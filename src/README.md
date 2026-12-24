@@ -72,8 +72,10 @@ No calculations, only declarations of everything shared between the files:
   initial conditions file get the member number.
 - `runensemble(exe)` - runs every member of an ensemble, `nparallel` at a
   time. Each is a separate run of `hermite`, with its screen output in its
-  own log file. Members that have been run before are left alone, so an
-  ensemble grows when `nensemble` is raised.
+  own log file. Members that finished before are left alone, so an
+  ensemble grows when `nensemble` is raised; members started but not
+  finished are listed as unfinished and not run (`memberfinished` reads the
+  log for `endinfo`'s last line).
 - `main` - reads the parameter file (`setunits`, `readparams`,
   `checkdatadir`). For an ensemble it either calls `runensemble` and stops,
   or, given a member number on the command line, calls `setmember`. Then it
@@ -346,10 +348,13 @@ explained at the top of the file.
 - `restartname`, `secbegin`, `secend`, `rd` (internal) - file name, sections,
   reading.
 - `writerestart(time,iout,nblock,nforce)` - writes the complete state. It
-  writes to a temporary name first, so a crash never destroys the previous
-  file.
+  writes to a temporary name first and replaces the previous file only if
+  the new one reached the disk in full (`ferror`, `fflush`, `fsync`,
+  `fclose`), so neither a crash nor a full disk destroys it. The section
+  `SETTINGS` holds `tout`, `kmax`, `fewbody` and `closebinaries`.
 - `readrestart(time,iout,nblock,nforce)` - reads it and sets the run up to
-  carry on. Sections it does not know are skipped.
+  carry on, stopping if `tout`, `kmax`, `fewbody` or `closebinaries` differ
+  from the file's. Sections it does not know are skipped.
 
 ## ics/ - the initial conditions generator (Fortran)
 One stand-alone program, `makeics`, separate from the N-body code. How to

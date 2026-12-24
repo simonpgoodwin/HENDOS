@@ -716,7 +716,9 @@ void snapshot(double time, int64_t nforce)
         for (int c = 0; c < 7; c++) fprintf(f, "%24.16E", sdat[i][c]);
         fprintf(f, " %-12s%16.8E%16.8E\n", typename_[styp[i]], sdat[i][7], sdat[i][8]);
     }
-    fclose(f);
+    /* a write that failed (disk full) is said, not passed over */
+    if ((ferror(f) | fclose(f)) != 0)
+        printf(" WARNING: the snapshot %s could not be written in full (disk full?)\n", fname);
     free(sid); free(styp); free(sord); free(sdat); free(skey);
     nmergedsnap = nmerged;
     if (lverbose) printf("   snapshot written: %s\n", fname);
@@ -780,7 +782,11 @@ void ana_do(double time)
     fprintf(flagr, "%16.6f", time);
     for (int k = 0; k < 9; k++) fprintf(flagr, "%15.6E", rl[k]);
     fprintf(flagr, "%15.6E\n", sig3d * vunit);
-    fflush(flagr);
+    static int warned = 0;
+    if ((fflush(flagr) != 0 || ferror(flagr)) && !warned) {
+        printf(" WARNING: the analysis file could not be written (disk full?)\n");
+        warned = 1;
+    }
 }
 
 void ana_end(void)

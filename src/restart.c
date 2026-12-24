@@ -18,6 +18,7 @@
  * >>> TO ADD A SECTION: write it in writerestart between secbegin and
  *     secend, and add a branch for its name in readrestart
  * ============================================================== */
+#include <unistd.h>
 #include "hendos.h"
 
 #define RSTVERSION 1
@@ -123,11 +124,36 @@ void writerestart(double time, int iout, int64_t nblock, int64_t nforce)
         secend(f);
     }
 
+    /* the settings the restart cannot change: the clock (tout, kmax: every
+     * time and step is counted in ticks of tout/2^kmax) and the kinds of
+     * group the arrays hold (code audit, 23 Dec 2026: a restart with another
+     * tout gave wrong times and overwrote snapshots) */
+    {
+        double toutw = tout;               /* (Myr) */
+        int kmaxw = kmax, fewbw = fewbody, closew = closebinaries;
+        secbegin(f, "SETTINGS");
+        WR1(f, toutw); WR1(f, kmaxw); WR1(f, fewbw); WR1(f, closew);
+        secend(f);
+    }
+
     /* >>> NEW SECTIONS GO HERE */
 
     secbegin(f, "END");
     secend(f);
-    fclose(f);
+    /* the old file is replaced only if every byte of the new one reached the
+     * disk (code audit, 23 Dec 2026: a full disk replaced a good restart file
+     * with a truncated one, and the run ended without a word) */
+    int bad = ferror(f) != 0;
+    if (fflush(f) != 0) bad = 1;
+    if (!bad && fsync(fileno(f)) != 0) bad = 1;
+    if (fclose(f) != 0) bad = 1;
+    if (bad) {
+        remove(tmp);
+        printf(" WARNING: the restart file could not be written in full (disk full?): the\n"
+               "          previous one, %s, has been kept\n", fname);
+        fflush(stdout);
+        return;
+    }
     if (rename(tmp, fname) != 0) printf(" WARNING: could not rename %s\n", tmp);
     if (lverbose) printf("   restart file written: %s\n", fname);
 }
@@ -137,7 +163,7 @@ void writerestart(double time, int iout, int64_t nblock, int64_t nforce)
 void readrestart(double *time, int *iout, int64_t *nblock, int64_t *nforce)
 {
     char fname[2 * NSTR], tag[17] = {0}, magic[16];
-    int gothead = 0, gotpart = 0, gotac = 0, iver, nn, nt, nb, kf, nnbm = 0;
+    int gothead = 0, gotpart = 0, gotac = 0, gotset = 0, iver, nn, nt, nb, kf, nnbm = 0;
     int64_t nbytes;
     restartname(fname);
     rf = fopen(fname, "rb");
@@ -195,6 +221,29 @@ void readrestart(double *time, int *iout, int64_t *nblock, int64_t *nforce)
             RD(bnum, nbin); RD(bmode, nbin); RD(bmass, nbin); RD(bident, nbin);
             RD(btype, nbin); RD(brel, nbin); RD(brel2, nbin); RD(bepoch, nbin);
             RD(bx, nbin); RD(bv, nbin);
+        } else if (!strcmp(tag, "SETTINGS")) {
+            double toutr;
+            int kmaxr, fewbr, closer;
+            RD1(toutr); RD1(kmaxr); RD1(fewbr); RD1(closer);
+            if (fabs(toutr - tout) > 1e-12 * toutr) {
+                printf(" ERROR: tout is %.10g Myr, but the restart file was written with tout = "
+                       "%.10g Myr.\n        A run must be restarted with the same tout.\n",
+                       tout, toutr);
+                exit(1);
+            }
+            if (kmaxr != kmax) {
+                printf(" ERROR: kmax is %d, but the restart file was written with kmax = %d.\n"
+                       "        A run must be restarted with the same kmax.\n", kmax, kmaxr);
+                exit(1);
+            }
+            if (fewbr != fewbody || closer != closebinaries) {
+                printf(" ERROR: fewbody and closebinaries must be the same as when the restart "
+                       "file was written\n        (it was written with fewbody = %s, "
+                       "closebinaries = %s).\n", fewbr ? ".true." : ".false.",
+                       closer ? ".true." : ".false.");
+                exit(1);
+            }
+            gotset = 1;
         } else if (!strcmp(tag, "TREE")) {
             RD1(ntreebuilt);              /* (the tree itself is rebuilt) */
         } else if (!strcmp(tag, "FROZEN")) {
@@ -213,6 +262,10 @@ void readrestart(double *time, int *iout, int64_t *nblock, int64_t *nforce)
     }
     fclose(rf);
     if (!gotpart || (useac && !gotac)) die("the restart file is incomplete");
+    if (!gotset)
+        printf(" WARNING: this restart file is older than the check of tout, kmax, fewbody and\n"
+               "          closebinaries: they must be the same as when it was written, or the\n"
+               "          times will be wrong\n");
 
     /* the groups: where their c.o.m. bodies are; regularised groups start
      * again from their state at the time of the file (their perturber
