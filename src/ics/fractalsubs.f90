@@ -86,7 +86,7 @@
 !
 ! HENDOS: only the velocity fields this routine makes
    IF (vtype/='f' .AND. vtype/='s' .AND. vtype/='u' .AND. vtype/='n') &
-&    STOP 'makefractal: vtype must be f, s, u or n (use larsonfractal for Larson velocities)'
+&    ERROR STOP 'makefractal: vtype must be f, s, u or n (use larsonfractal for Larson velocities)'
 !
 ! HENDOS: do the children start from their parent's velocity?
    inherit=(vtype=='f' .OR. vtype=='s')
@@ -152,7 +152,7 @@
    DO
      level=level + 1
 ! HENDOS: stop rather than run off the end of the arrays
-     IF (nsmax*(iforce + 1) + 1 > nalloc) STOP 'too many boxes for the arrays - use a larger coresize'
+     IF (nsmax*(iforce + 1) + 1 > nalloc) ERROR STOP 'too many boxes for the arrays - use a larger coresize'
      isfirst=nsmax + 1
      isnext=isfirst
 ! loop over all parents
@@ -217,7 +217,7 @@
        flagabort=1
        EXIT
      END IF
-     IF (flagabort==1) STOP 'no children'
+     IF (flagabort==1) ERROR STOP 'no children'
 ! add noise to positions
 ! HENDOS: with a core size the noise in makefractal2 was
 ! (2.*gasdev(idum) - 1.) * coresize / 2.  The '- 1.' (left from a
@@ -279,7 +279,7 @@
      WRITE(6,*) 'Sphere cut out'
    END IF
 ! HENDOS: message says what to do
-   IF (nsmax<nstar) STOP 'nsmax<nstar - use a smaller coresize or change random number seed'
+   IF (nsmax<nstar) ERROR STOP 'nsmax<nstar - use a smaller coresize or change random number seed'
 !
 ! we now have a fractal of nsmax stars
 ! need to randomly remove stars until we get nstar

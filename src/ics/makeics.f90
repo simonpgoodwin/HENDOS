@@ -631,8 +631,10 @@
 ! The names of distribution, imf and velocities are checked where they
 ! are used (makestructure, makemasses), so a new one is added there only.
 !
-   INTEGER :: ios
+   INTEGER :: ios, j, k
    CHARACTER(len=256) :: msg
+   CHARACTER(len=512) :: line
+   CHARACTER(len=64) :: word
 ! >>> NEW PARAMETER: add it to the namelist of its section
    NAMELIST /ics/ outfile, n, seed, distribution, radius, qvir, setvirial, &
 &    nensemble, ensfirst
@@ -674,6 +676,26 @@
    REWIND(2)
    READ(2,nml=fractal,iostat=ios,iomsg=msg)
    CALL nmlerror('fractal',ios,msg)
+! a misspelt section name (&fractl for &fractal) would otherwise be passed
+! over and its section's standard values used (code audit, 23 Dec 2026):
+! every &name in the file must be one of the three (a section may be left out)
+   REWIND(2)
+   DO
+     READ(2,'(a)',iostat=ios) line
+     IF (ios /= 0) EXIT
+     line=ADJUSTL(line)
+     IF (line(1:1) /= '&') CYCLE
+     word=line(2:)
+     k=SCAN(word,' ,/!')
+     IF (k > 0) word=word(1:k-1)
+     DO j=1,LEN_TRIM(word)
+       IF (word(j:j) >= 'A' .AND. word(j:j) <= 'Z') word(j:j)=ACHAR(IACHAR(word(j:j))+32)
+     END DO
+     IF (TRIM(word) /= 'ics' .AND. TRIM(word) /= 'masses' .AND. TRIM(word) /= 'fractal' &
+&      .AND. TRIM(word) /= 'end') &
+&      CALL bad('unknown section &'//TRIM(word)//' in '//TRIM(pfile)// &
+&        ' (the sections are &ics, &masses and &fractal)')
+   END DO
    CLOSE(2)
 !
    outfile=ADJUSTL(outfile)
@@ -685,6 +707,9 @@
    IF (LEN_TRIM(outfile) == 0) CALL bad('outfile must be set in &ics')
    IF (INDEX(TRIM(outfile),' ') > 0) CALL bad('outfile name must not contain spaces')
    IF (n < 2) CALL bad('n must be at least 2')
+! (seed 0 and negative seeds repeat members, because the generator is
+!  seeded with -ABS(seed): code audit, 23 Dec 2026)
+   IF (seed < 1) CALL bad('seed must be a whole number of at least 1')
    IF (nensemble < 1) CALL bad('nensemble must be at least 1')
    IF (ensfirst < 1 .OR. ensfirst > nensemble) &
 &    CALL bad('ensfirst must be between 1 and nensemble')
@@ -714,7 +739,7 @@
    IF (ios > 0) THEN
      WRITE(6,'(a)') ' ERROR in &'//name//' section of '//TRIM(pfile)//':'
      WRITE(6,'(a,a)') '   ', TRIM(msg)
-     STOP
+     ERROR STOP
    END IF
    END SUBROUTINE nmlerror
 ! =====================================================================
@@ -722,7 +747,8 @@
 ! stop with an error message
    CHARACTER(len=*), INTENT(IN) :: text
    WRITE(6,'(a,a)') ' ERROR: ', text
-   STOP
+! (ERROR STOP, so that scripts can see it failed: STOP gave exit status 0)
+   ERROR STOP
    END SUBROUTINE bad
 !
    END PROGRAM makeics

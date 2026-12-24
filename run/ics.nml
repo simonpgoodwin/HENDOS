@@ -32,7 +32,7 @@
 
   n       = 1000           ! number of stars
 
-  seed    = 12345          ! random number seed - any whole number. The
+  seed    = 12345          ! random number seed - a whole number >= 1. The
                            !   same seed gives the same stars again
 
   nensemble = 1            ! [1] number of sets of initial conditions

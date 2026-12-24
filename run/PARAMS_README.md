@@ -697,9 +697,15 @@ positions and velocities, and also the masses, so the total mass differs a
 little from member to member.
 
 ### `seed` (whole number, standard value 12345)
-The random number seed. The same seed, with the same other parameters, gives
-exactly the same stars again, on any machine. Change it to get a different
-realisation of the same system.
+The random number seed, a whole number of at least 1 (0 and negative seeds
+are refused: the generator is seeded with minus the seed's size, so they
+would repeat members of an ensemble). The same seed, with the same other
+parameters, gives exactly the same stars again, on any machine. Change it to
+get a different realisation of the same system.
+
+`makeics` stops with a non-zero exit status after any error (so that a script
+can tell), and stops if the file has a section other than `&ics`, `&masses`
+and `&fractal` (a misspelt `&fractl` used to be passed over silently).
 
 ### `distribution` (text, standard value `'plummer'`)
 - `'plummer'`: a Plummer sphere (Aarseth, Henon & Wielen 1974), cut off at 10
