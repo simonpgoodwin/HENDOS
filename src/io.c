@@ -329,6 +329,131 @@ void lagradii(int nf, const double *frac, double *rl)
  * is then conserved to the accuracy of the main integration, and
  * efrozen (header key energy_change_frozen_triples) shows how much the
  * freezing has changed the energy. */
+/* SYSTEMS. The cluster with every bound multiple as one body, found the
+ * same way every time from the stars alone (not from which groups the
+ * integrator happens to have closed), and in the same way by
+ * hendosanalysis.py (dynamical_systems), so the two agree:
+ *   every star is a body; then, repeatedly, two bodies that are each
+ *   other's nearest and bound to each other (two-body energy < 0, no
+ *   softening) are made one body at their centre of mass, until no such
+ *   pair is left, a body growing to at most SYSMAX stars. (Ties of
+ *   distance go to the lower index.) Without the limit, bound mutual
+ *   neighbours in a dense clump build up 'systems' of 15 stars that are
+ *   sub-clumps, not multiples; 4 (binaries, triples, quadruples) is the
+ *   range of multiplicity surveys. It hardly changes qsys (0.312 against
+ *   0.311 for the 1k multiples benchmark at t = 0).
+ * So a hierarchical triple is a binary and a star, then one body. From the
+ * bodies: the virial ratio qsys = K/|W| (K about the centre of mass, W
+ * between bodies only), the mass-weighted 3D velocity dispersion sigsys,
+ * and the cluster's own energy ecl = K + W, which is what the energy error
+ * is measured against in demaxcl (the error of the total energy as a
+ * fraction of the cluster's energy at the start: the binaries' internal
+ * energy, which can be many times the cluster's, would otherwise hide it).
+ * Also sigstars: every star, orbital motion included. (Code audit,
+ * 23 Dec 2026: the virial ratio, energy error and dispersion included the
+ * binaries' internal motion, and the dispersion differed between HENDOS and
+ * the Python tools.) Costs O(N^2) per pass, a few passes, at output times.
+ * Early in a cold cluster rich in massive multiples qsys can be well above 1:
+ * a few stars ejected at 10+ km/s carry most of the kinetic energy (seen on
+ * the 1k multiples benchmark). That is what the cluster is doing, not a
+ * fault of the definition. */
+#define SYSMAX 4   /* >>> CHANGE HERE: most stars in one system (findsystems) */
+static void findsystems(double tnow)
+{
+    int ns = ntot;
+    double (*bx)[3] = xalloc(sizeof(double[3]) * (size_t)ns);
+    double (*bu)[3] = xalloc(sizeof(double[3]) * (size_t)ns);
+    double *bm = xalloc(sizeof(double) * (size_t)ns);
+    int *bn = xalloc(sizeof(int) * (size_t)ns), *near = xalloc(sizeof(int) * (size_t)ns);
+    int *alive = xalloc(sizeof(int) * (size_t)ns), nb = 0;
+    for (int i = 0; i < n; i++) {
+        if (ib[i] < 0) {
+            memcpy(bx[nb], r[i], sizeof(vec3));
+            memcpy(bu[nb], v[i], sizeof(vec3));
+            bm[nb++] = m[i];
+        } else {
+            int k = ib[i], nm;
+            vec3 xm[KFMAX], um[KFMAX];
+            grpcomp(k, r[i], v[i], tnow, &nm, xm, um);
+            for (int l = 0; l < nm && nb < ns; l++) {
+                memcpy(bx[nb], xm[l], sizeof(vec3));
+                memcpy(bu[nb], um[l], sizeof(vec3));
+                bm[nb++] = bmass[k][l];
+            }
+        }
+    }
+    double mt = 0.0, cvv[3] = {0, 0, 0};
+    sigstars = 0.0;
+    for (int a = 0; a < nb; a++) {
+        bn[a] = 1;
+        alive[a] = 1;
+        mt += bm[a];
+        for (int c = 0; c < 3; c++) cvv[c] += bm[a] * bu[a][c];
+    }
+    for (int c = 0; c < 3; c++) cvv[c] /= mt;
+    for (int a = 0; a < nb; a++) {
+        double w[3] = {bu[a][0] - cvv[0], bu[a][1] - cvv[1], bu[a][2] - cvv[2]};
+        sigstars += bm[a] * dot3(w, w);
+    }
+    sigstars = sqrt(sigstars / mt);
+    for (int pass = 0; pass < 64; pass++) {
+#pragma omp parallel for schedule(dynamic, 16) if (nb >= nompj)
+        for (int a = 0; a < nb; a++) {
+            near[a] = -1;
+            if (!alive[a]) continue;
+            double dmin = HUGE_VAL;
+            for (int b = 0; b < nb; b++) {
+                if (b == a || !alive[b]) continue;
+                double d[3] = {bx[b][0] - bx[a][0], bx[b][1] - bx[a][1], bx[b][2] - bx[a][2]};
+                double d2 = dot3(d, d);
+                if (d2 < dmin) { dmin = d2; near[a] = b; }
+            }
+        }
+        int merged = 0;
+        for (int a = 0; a < nb; a++) {
+            int b = near[a];
+            if (!alive[a] || b <= a || near[b] != a) continue;
+            double ms = bm[a] + bm[b];
+            if (ms <= 0.0 || bn[a] + bn[b] > SYSMAX) continue;
+            double d[3] = {bx[b][0] - bx[a][0], bx[b][1] - bx[a][1], bx[b][2] - bx[a][2]};
+            double w[3] = {bu[b][0] - bu[a][0], bu[b][1] - bu[a][1], bu[b][2] - bu[a][2]};
+            double e2 = 0.5 * bm[a] * bm[b] / ms * dot3(w, w) - bm[a] * bm[b] / norm3(d);
+            if (e2 >= 0.0) continue;
+            for (int c = 0; c < 3; c++) {
+                bx[a][c] = (bm[a] * bx[a][c] + bm[b] * bx[b][c]) / ms;
+                bu[a][c] = (bm[a] * bu[a][c] + bm[b] * bu[b][c]) / ms;
+            }
+            bm[a] = ms;
+            bn[a] += bn[b];
+            alive[b] = 0;
+            merged++;
+        }
+        if (!merged) break;
+    }
+    double kb = 0.0, wb = 0.0;
+    nsysb = nsysh = 0;
+    for (int a = 0; a < nb; a++) {
+        if (!alive[a]) continue;
+        if (bn[a] == 2) nsysb++;
+        if (bn[a] > 2) nsysh++;
+        double w[3] = {bu[a][0] - cvv[0], bu[a][1] - cvv[1], bu[a][2] - cvv[2]};
+        kb += 0.5 * bm[a] * dot3(w, w);
+    }
+#pragma omp parallel for reduction(+:wb) schedule(dynamic, 16) if (nb >= nompj)
+    for (int a = 0; a < nb; a++) {
+        if (!alive[a]) continue;
+        for (int b = a + 1; b < nb; b++) {
+            if (!alive[b]) continue;
+            double d[3] = {bx[b][0] - bx[a][0], bx[b][1] - bx[a][1], bx[b][2] - bx[a][2]};
+            wb -= bm[a] * bm[b] / sqrt(dot3(d, d) + eps2);
+        }
+    }
+    qsys = wb < 0.0 ? -kb / wb : 0.0;
+    sigsys = sqrt(2.0 * kb / mt);
+    ecl = kb + wb;
+    free(bx); free(bu); free(bm); free(bn); free(near); free(alive);
+}
+
 void diagnose(double time)
 {
     static const double frac[3] = {0.1, 0.5, 0.9};
@@ -374,6 +499,7 @@ void diagnose(double time)
     }
     sig3d = sqrt(sig3d / mt);
     lagradii(3, frac, rlag);
+    findsystems(time / tunit);
 }
 
 /* text giving the number of each particle type, e.g. 'star 998 black_hole 2' */
@@ -409,6 +535,8 @@ void startinfo(int nout)
     etot0 = etot;
     eprev = etot;
     demax = 0.0;
+    ecl0 = ecl;
+    demaxcl = 0.0;
     startclock();
     restartcounters(0, 0);
     typecounts(tc);
@@ -496,6 +624,9 @@ void statusout(int iout, int nout, double time, int64_t nblock, int64_t nforce)
     diagnose(time);
     double de = (etot - etot0) / fabs(etot0), dei = (etot - eprev) / fabs(etot0);
     demax = fmax(demax, fabs(de));
+    if (ecl0 == 0.0) ecl0 = ecl;   /* (a restart file older than ecl0: from now) */
+    double decl = (etot - etot0) / fabs(ecl0);
+    demaxcl = fmax(demaxcl, fabs(decl));
     double w = walltime(), wi = w - wlast;
     int done = iout - ioutstart;
     double eta_s = w * (double)(nout - iout) / (double)(done > 1 ? done : 1);
@@ -518,6 +649,11 @@ void statusout(int iout, int nout, double time, int64_t nblock, int64_t nforce)
                demax);
         printf("   virial ratio            %10.4f      sigma_3D%10.4f km/s\n", -ekin / epot,
                sig3d * vunit);
+        printf("   with each bound system as one body (%d binaries, %d higher-order):\n", nsysb,
+               nsysh);
+        printf("     virial ratio          %10.4f      sigma_3D%10.4f km/s  (every star %.4f)\n",
+               qsys, sigsys * vunit, sigstars * vunit);
+        printf("     energy error, of the cluster's energy %11.3E   max%10.2E\n", decl, demaxcl);
         printf("   Lagrangian radii (pc)   10/50/90%%  %10.4f%10.4f%10.4f\n", rlag[0], rlag[1],
                rlag[2]);
         printf("   centre of mass          %11.3E%11.3E%11.3E pc\n", cm[0], cm[1], cm[2]);
@@ -570,6 +706,7 @@ void endinfo(double time, int64_t nforce)
     printf("  run %s finished at t = %.4f Myr\n", runid, time);
     printf("  star steps             %14lld\n", (long long)nforce);
     printf("  largest energy error   %14.3E\n", demax);
+    printf("  ... of the cluster's   %14.3E  (each bound system as one body)\n", demaxcl);
     printf("  wall time              %14s\n", hms(walltime(), b));
     if (closebinaries)
         printf("  binaries closed %lld, opened %lld, groups now %d\n", (long long)nclosed,
@@ -721,6 +858,15 @@ void snapshot(double time, int64_t nforce)
     hdrd(f, "energy_error", (etot - etot0) / fabs(etot0));
     hdrd(f, "energy_error_max", demax);
     hdrd(f, "virial_ratio", -ekin / epot);
+    /* with each bound system as one body (findsystems) */
+    hdri(f, "systems_binaries", nsysb);
+    hdri(f, "systems_higher_order", nsysh);
+    hdrd(f, "virial_ratio_systems", qsys);
+    hdrd(f, "velocity_dispersion_3d_systems_km_s", sigsys * vunit);
+    hdrd(f, "velocity_dispersion_3d_stars_km_s", sigstars * vunit);
+    hdrd(f, "energy_cluster_initial", ecl0 * v2);
+    hdrd(f, "energy_error_cluster", (etot - etot0) / fabs(ecl0));
+    hdrd(f, "energy_error_cluster_max", demaxcl);
     hdrv(f, "lagrangian_radii_10_50_90_pc", rlag, 3);
     hdrv(f, "centre_of_mass_pc", cm, 3);
     hdrv(f, "centre_of_mass_velocity_km_s", cvk, 3);

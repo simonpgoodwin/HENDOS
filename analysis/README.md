@@ -94,15 +94,33 @@ labelled numbers), and all of them appear in the viewer's QUANTITY list.
 |---|---|
 | half-mass radius | radius about the centre of mass holding half the mass |
 | Lagrangian radii | the 10, 50 and 90 per cent radii |
-| velocity dispersion | mass-weighted 3D velocity dispersion |
-| virial ratio | from the snapshot header |
+| velocity dispersion | mass-weighted 3D velocity dispersion of every star (binaries' orbital motion included) |
+| velocity dispersion (systems) | the same with each bound system as one body (see "Dynamical systems") |
+| virial ratio | from the snapshot header (every star: binaries' internal energy included) |
+| virial ratio (systems) | with each bound system as one body (from the header, or worked out) |
 | energy error | relative energy error, from the snapshot header |
-| bound fraction | fraction of stars with negative energy (uses the `phi` column) |
+| bound fraction | fraction of stars whose system has negative energy (uses the `phi` column; each bound system as one body, so both stars of an escaping binary count as unbound; with a tide, energy < 0 is not the condition for escape) |
 | bound mass | mass in those stars |
 | furthest star | distance of the furthest star from the centre of mass |
 | Q parameter | Q of Cartwright & Whitworth (2004) in the x-y projection (needs scipy) |
 | multiple systems | potential binaries and higher-order systems found from positions (Allison & Goodwin 2011), and how many of each are bound (needs scipy) |
 | r_Sigma (10 most massive) | rank-biserial r of the 10 most massive stars in the list ranked by local surface density (rankstat; 0 = random, > 0 = in denser places), with the band a random subset falls in (needs scipy) |
+
+### Dynamical systems
+`dynamical_systems(snap)` finds the bound systems exactly as HENDOS does
+(`findsystems` in `src/io.c`), so that the code's header values and these
+agree to all digits: every star is a body, then two bodies that are each
+other's nearest and bound to each other are made one at their centre of mass,
+again and again, until no such pair is left, a body growing to at most
+`SYSMAX` = 4 stars (binaries, triples, quadruples; keep it the same as in the
+code). `systems_summary(snap)` gives the virial ratio, velocity dispersion and
+energy of the cluster with each system as one body, and the numbers of
+binaries and higher-order systems. These are what to quote for a cluster rich
+in binaries: the binaries' internal energy can be many times the cluster's
+(14.7 times in one test), and their orbital speeds dominate the dispersion of
+every star (10.6 against 1.4 km/s for the 1k multiples benchmark at t = 0).
+Early in a cold cluster rich in massive multiples the virial ratio of systems
+can be well above 1: a few ejected stars carry most of the kinetic energy.
 
 ### Multiple systems
 `find_systems(pos, just=False)` is the binary and multiple-system finder of

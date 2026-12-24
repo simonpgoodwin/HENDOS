@@ -45,7 +45,10 @@ EXT char runid[64], icfile[NSTR], datadir[NSTR], screen[32], tidal[32];
 EXT char pfilename[NSTR];
 EXT double tend, tout, eps, eps2, tsnap, dewarn, trestart, tana;
 EXT double tcarry;
-EXT int snapdec;     /* decimals of the time in snapshot names (4, more if needed) */   /* time (Myr) a run carries on from (restart or snapshot) */
+EXT int snapdec;
+/* the cluster with every bound system as one body (findsystems in io.c) */
+EXT double qsys, sigsys, sigstars, ecl, ecl0, demaxcl;
+EXT int nsysb, nsysh;     /* decimals of the time in snapshot names (4, more if needed) */   /* time (Myr) a run carries on from (restart or snapshot) */
 EXT int lagrangian, lverbose, restart_;
 EXT double oorta, oortb, rho0, tij[3][3], omegat;
 EXT double ttid[3][3], omega;          /* tide in internal units */

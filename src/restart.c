@@ -136,6 +136,10 @@ void writerestart(double time, int iout, int64_t nblock, int64_t nforce)
         secend(f);
     }
 
+    secbegin(f, "CLUSTER");
+    WR1(f, ecl0); WR1(f, demaxcl);
+    secend(f);
+
     /* >>> NEW SECTIONS GO HERE */
 
     secbegin(f, "END");
@@ -244,6 +248,8 @@ void readrestart(double *time, int *iout, int64_t *nblock, int64_t *nforce)
                 exit(1);
             }
             gotset = 1;
+        } else if (!strcmp(tag, "CLUSTER")) {
+            RD1(ecl0); RD1(demaxcl);
         } else if (!strcmp(tag, "TREE")) {
             RD1(ntreebuilt);              /* (the tree itself is rebuilt) */
         } else if (!strcmp(tag, "FROZEN")) {

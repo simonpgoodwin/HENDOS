@@ -94,8 +94,15 @@ def lagrangian_10_50_90(snap):
     return {'10%': r10, '50%': r50, '90%': r90}
 
 
-@quantity('velocity dispersion', '3D velocity dispersion', 'km/s')
+@quantity('velocity dispersion', '3D velocity dispersion, every star (orbital motion '
+          'in binaries included)', 'km/s')
 def velocity_dispersion(snap):
+    """Mass-weighted, of every star. In a cluster rich in hard binaries this
+    is mostly the binaries' orbital motion: see 'velocity dispersion
+    (systems)'. (HENDOS's own sigma_3D, in its screen output and analysis
+    files, uses the groups its integrator has closed, so it jumps when one
+    is opened or closed; its header key velocity_dispersion_3d_stars_km_s
+    is this one.)"""
     return np.sqrt((snap.m * speed(snap) ** 2).sum() / snap.m.sum())
 
 
@@ -249,6 +256,103 @@ def system_energies(snap, idsys):
                 rec['e'] = np.sqrt(max(0.0, 1 + 2 * eps * (h @ h) / (G_PC * mt) ** 2))
         out.append(rec)
     return out
+
+
+SYSMAX = 4     # most stars in one system: as SYSMAX in src/io.c (keep the same)
+
+
+def dynamical_systems(snap, nmax=SYSMAX):
+    """The bound systems as HENDOS finds them (findsystems in src/io.c), so
+    that the two agree: every star is a body; then, repeatedly, two bodies
+    that are each other's nearest and bound to each other (two-body energy
+    < 0, no softening) are made one body at their centre of mass, until no
+    such pair is left (ties of distance go to the lower index), a body
+    growing to at most nmax stars (SYSMAX, 4, as in the code; None for no
+    limit - then a dense clump can become one 'system').
+
+    Returns (owner, bodies): owner[i] is the body of star i; bodies is a
+    dictionary of arrays m, pos, vel (one row per body) and members (a list
+    of index arrays). Uses positions in pc, velocities in km/s.
+    """
+    m = np.asarray(snap.m, float)
+    x = np.array(snap.pos, float)
+    u = np.array(snap.vel, float)
+    ns = len(m)
+    bm, bn = m.copy(), np.ones(ns, int)
+    owner = np.arange(ns)
+    alive = np.ones(ns, bool)
+    for _ in range(64):
+        idx = np.where(alive)[0]
+        near = np.full(ns, -1)
+        for c0 in range(0, len(idx), 256):
+            rows = idx[c0:c0 + 256]
+            d2 = ((x[rows, None, :] - x[None, idx, :]) ** 2).sum(-1)
+            d2[np.arange(len(rows)), c0 + np.arange(len(rows))] = np.inf
+            near[rows] = idx[np.argmin(d2, axis=1)]
+        merged = 0
+        for a in idx:
+            b = near[a]
+            if b <= a or near[b] != a or not alive[a] or not alive[b]:
+                continue
+            ms = bm[a] + bm[b]
+            if ms <= 0 or (nmax is not None and bn[a] + bn[b] > nmax):
+                continue
+            dr, dv = x[b] - x[a], u[b] - u[a]
+            e2 = 0.5 * bm[a] * bm[b] / ms * (dv @ dv) - G_PC * bm[a] * bm[b] / np.sqrt(dr @ dr)
+            if e2 >= 0:
+                continue
+            x[a] = (bm[a] * x[a] + bm[b] * x[b]) / ms
+            u[a] = (bm[a] * u[a] + bm[b] * u[b]) / ms
+            bm[a] = ms
+            bn[a] += bn[b]
+            alive[b] = False
+            owner[owner == b] = a
+            merged += 1
+        if not merged:
+            break
+    keep = np.where(alive)[0]
+    renum = -np.ones(ns, int)
+    renum[keep] = np.arange(len(keep))
+    own = renum[owner]
+    members = [np.where(own == k)[0] for k in range(len(keep))]
+    return own, dict(m=bm[keep], pos=x[keep], vel=u[keep], members=members)
+
+
+def systems_summary(snap, nmax=SYSMAX):
+    """Virial ratio, 3D velocity dispersion (km/s) and energy (Msun (km/s)^2)
+    of the cluster with each bound system as one body, and the numbers of
+    binaries and higher-order systems - as HENDOS writes them in its headers
+    (virial_ratio_systems etc.)."""
+    own, b = dynamical_systems(snap, nmax)
+    m, x, u = b['m'], b['pos'], b['vel']
+    mt = m.sum()
+    cv = (m[:, None] * u).sum(0) / mt
+    k = 0.5 * (m * ((u - cv) ** 2).sum(1)).sum()
+    w = 0.0
+    for c0 in range(0, len(m), 256):
+        rows = np.arange(c0, min(c0 + 256, len(m)))
+        d = np.sqrt(((x[rows, None, :] - x[None, :, :]) ** 2).sum(-1))
+        upper = np.arange(len(m))[None, :] > rows[:, None]
+        w -= G_PC * (m[rows, None] * m[None, :] / np.where(upper, d, np.inf)).sum()
+    nst = np.array([len(q) for q in b['members']])
+    return dict(q=k / -w if w < 0 else 0.0, sigma=np.sqrt(2 * k / mt), energy=k + w,
+                binaries=int((nst == 2).sum()), higher=int((nst > 2).sum()), sizes=nst)
+
+
+@quantity('virial ratio (systems)', 'Virial ratio, each bound system as one body', '')
+def virial_ratio_systems(snap):
+    """As HENDOS's header key virial_ratio_systems (computed here for files
+    without it). Early in a cold cluster rich in massive multiples it can be
+    well above 1: a few ejected stars carry most of the kinetic energy."""
+    v = snap.value('virial_ratio_systems')
+    return v if v is not None else systems_summary(snap)['q']
+
+
+@quantity('velocity dispersion (systems)', '3D velocity dispersion, each bound system '
+          'as one body', 'km/s')
+def velocity_dispersion_systems(snap):
+    v = snap.value('velocity_dispersion_3d_systems_km_s')
+    return v if v is not None else systems_summary(snap)['sigma']
 
 
 @quantity('multiple systems', 'Potential multiple systems (Allison & Goodwin 2011)', '')
@@ -541,17 +645,48 @@ def energy_error(snap):
     return snap.value('energy_error')
 
 
-@quantity('bound fraction', 'Fraction of stars that are bound', '')
+def system_specific_energy(snap):
+    """Energy per unit mass ((km/s)^2) of the body each star belongs to, with
+    each bound system (dynamical_systems) as one body: 0.5 v_cm^2 plus the
+    mass-weighted potential of its members without their own system's part.
+    So both stars of an escaping binary have the binary's energy. (A star's
+    own phi includes its companion: by that, one star of an escaping binary
+    used to count as bound - code audit, 23 Dec 2026.) None without phi.
+    With a tide this is the energy in the rotating frame, so energy < 0 is
+    not the condition for escape from the tidal field."""
+    if snap.phi is None:
+        return None
+    own, b = dynamical_systems(snap)
+    m, x = np.asarray(snap.m, float), np.asarray(snap.pos, float)
+    _, cov = centre_of_mass(snap)
+    phi = np.asarray(snap.phi, float).copy()
+    for mem in b['members']:
+        if len(mem) < 2:
+            continue
+        for i in mem:
+            for j in mem:
+                if i != j:
+                    phi[i] += G_PC * m[j] / np.linalg.norm(x[i] - x[j])
+    e = np.empty(len(m))
+    for k, mem in enumerate(b['members']):
+        mt = m[mem].sum()
+        v = b['vel'][k] - cov
+        pe = (m[mem] * phi[mem]).sum() / mt if mt > 0 else phi[mem].mean()
+        e[mem] = 0.5 * v @ v + pe
+    return e
+
+
+@quantity('bound fraction', 'Fraction of stars that are bound (systems as one body)', '')
 def bound_fraction(snap):
-    e = specific_energy(snap)
+    e = system_specific_energy(snap)
     if e is None:
         return None
     return np.mean(e < 0)
 
 
-@quantity('bound mass', 'Mass in bound stars', 'Msun')
+@quantity('bound mass', 'Mass in bound stars (systems as one body)', 'Msun')
 def bound_mass(snap):
-    e = specific_energy(snap)
+    e = system_specific_energy(snap)
     if e is None:
         return None
     return snap.m[e < 0].sum()

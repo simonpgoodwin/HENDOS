@@ -210,7 +210,15 @@ difference between stars rose with separation to the power 0.50 for `larson`,
   initial conditions, time_Myr, n, total mass, units, frame, particle_types
   (number of each type), tide, integrator settings, energies and energy error,
   Lagrangian radii, c.o.m., wall time, columns and their units), ending
-  `# end_header`.
+  `# end_header`. Since 24 December 2026 the header also gives the cluster with each
+  bound system as one body (`findsystems` in `src/io.c`, the same as
+  `dynamical_systems` in `analysis/hendosanalysis.py`): `systems_binaries`,
+  `systems_higher_order`, `virial_ratio_systems`,
+  `velocity_dispersion_3d_systems_km_s`, `velocity_dispersion_3d_stars_km_s`
+  (every star), `energy_cluster_initial`, and `energy_error_cluster` (the
+  error of the total energy as a fraction of the cluster's own energy at the
+  start) with its maximum `energy_error_cluster_max`. The existing keys are
+  unchanged.
 - Then one line per star, in id order: `id m x y z vx vy vz type phi dt`
   (type = particle type name, phi = gravitational + tidal potential per unit
   mass, dt = current timestep).

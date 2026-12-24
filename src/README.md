@@ -136,7 +136,12 @@ Set-up
 Diagnostics
 - `diagnose(time)` - energies (including the internal energy of every group,
   `emerged` for mergers, and the bookkeeping for frozen triples), centre of
-  mass, velocity dispersion and the 10/50/90% Lagrangian radii.
+  mass, velocity dispersion and the 10/50/90% Lagrangian radii; then
+  `findsystems`.
+- `findsystems(tnow)` (internal) - the cluster with each bound system as one
+  body (bound mutual nearest neighbours, merged up to `SYSMAX` = 4 stars):
+  `qsys`, `sigsys`, `sigstars`, `ecl`, `nsysb`, `nsysh`. The same rule as
+  `dynamical_systems` in `analysis/hendosanalysis.py`; keep the two the same.
 - `lagradii(nf,frac,rl)` - Lagrangian radii for any list of mass fractions.
 - `indexsort`, `cmpidx` - the index that sorts an array.
 - `typecounts(out)` - text giving the number of each particle type.
