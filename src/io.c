@@ -679,8 +679,11 @@ static void hdrphysics(FILE *f)
 /* snapshot file name  <datadir><runid>_snap_<time>Myr.dat */
 void snapname(double time, char *fname)
 {
-    long long it = llround(time * 1.e4);
-    sprintf(fname, "%s%s_snap_%06lld.%04lldMyr.dat", datadir, runid, it / 10000, it % 10000);
+    /* the time to snapdec decimals: 4 (1e-4 Myr) unless snapshots are closer
+     * than that (set in main; code audit, 23 Dec 2026: closer snapshots used
+     * to overwrite each other) */
+    int nd = snapdec > 4 ? snapdec : 4;
+    sprintf(fname, "%s%s_snap_%0*.*fMyr.dat", datadir, runid, 7 + nd, nd, time);
 }
 
 /* write a snapshot (NBODY-SNAPSHOT 2): header, then one line per star

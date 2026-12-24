@@ -191,7 +191,8 @@ difference between stars rose with separation to the power 0.50 for `larson`,
 
 ## Files (Linux: no spaces anywhere; `runid` may only use letters, digits, - _ .)
 - `<datadir>/<runid>_snap_<time>Myr.dat` snapshots, time zero padded so `ls`
-  lists them in time order, e.g. `data/test01_snap_000012.2500Myr.dat`
+  lists them in time order, e.g. `data/test01_snap_000012.2500Myr.dat` (four
+  decimals; more if snapshots are less than 1e-4 Myr apart)
 - `<datadir>/<runid>_ana_<name>.dat` in-run analysis
 - `<datadir>/<runid>_mergers.dat` one line per stellar merger (made at the
   first merger)

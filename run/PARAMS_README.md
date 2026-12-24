@@ -203,6 +203,8 @@ multiple of `tout`; if it is not it is rounded to one, with a warning. A
 snapshot is also written at the start of a new run. Each snapshot holds every
 particle (`id m x y z vx vy vz type phi dt`) with a full header, and can be
 used as the `icfile` of a later run.
+Snapshot file names give the time in Myr to four decimals, or to as many as
+are needed if snapshots are less than 1e-4 Myr (100 yr) apart.
 
 ### `dewarn` (standard value 1.0e-4)
 A warning is written to the screen whenever the size of the relative energy

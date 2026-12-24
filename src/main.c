@@ -258,14 +258,12 @@ int main(int argc, char **argv)
         return 1;
     }
     if (tsnap > 0.0) nsnap = (int)fmax(1.0, round(tsnap / tout));
-    /* snapshot names give the time to 1e-4 Myr, so closer snapshots would
-     * overwrite each other (code audit, 23 Dec 2026) */
-    if (nsnap > 0 && nsnap * tout < 0.99999e-4) {
-        printf(" ERROR: snapshots %.3g Myr apart: the interval between snapshots must be at "
-               "least 1e-4 Myr (100 yr),\n        as their file names give the time to 1e-4 Myr\n",
-               nsnap * tout);
-        return 1;
-    }
+    /* snapshot names give the time to 1e-4 Myr; closer snapshots get enough
+     * decimals to tell them apart (they used to overwrite each other: code
+     * audit, 23 Dec 2026) */
+    snapdec = 4;
+    if (nsnap > 0)
+        while (snapdec < 15 && nsnap * tout * pow(10.0, snapdec) < 0.99999) snapdec++;
     if (tana > 0.0) nana = (int)fmax(1.0, round(tana / tout));
     if (trestart > 0.0) nrest = (int)fmax(1.0, round(trestart / tout));
 
