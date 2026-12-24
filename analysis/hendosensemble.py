@@ -213,16 +213,27 @@ def collate_runtime(ens, out):
     for name in names:
         files = [run.analysis(name) for run in ens.runs if name in run.analysis_files]
         cols = [c for c in files[0].columns if c != 'time']
-        times = max((f.column('time') for f in files), key=len)
+        # a file appended to after a restart from an earlier point can hold a
+        # time twice, out of order (files written before 24 Dec 2026): keep
+        # the LAST row for each time (the run that carried on), in time order
+        keep = []
+        for f in files:
+            t = np.round(np.asarray(f.column('time'), float), 9)
+            last = {}
+            for i, ti in enumerate(t):
+                last[ti] = i
+            keep.append(np.array([last[ti] for ti in sorted(last)], int))
+        times = max((np.asarray(f.column('time'), float)[kp] for f, kp in zip(files, keep)), key=len)
         columns, units, data = ['time'], ['Myr'], [times]
         for col in cols:
             values = np.full((len(files), len(times)), np.nan)
             for k, f in enumerate(files):
-                t = f.column('time')
+                t = np.asarray(f.column('time'), float)[keep[k]]
+                y = np.asarray(f.column(col), float)[keep[k]]
                 idx = np.searchsorted(times, t - 1e-9)
                 ok = idx < len(times)
                 ok[ok] &= np.abs(times[idx[ok]] - t[ok]) < 1e-6
-                values[k, idx[ok]] = f.column(col)[ok]
+                values[k, idx[ok]] = y[ok]
             st = ha.ensemble_stats(values)
             for stat in ha.ENSEMBLE_STATS:
                 columns.append('%s_%s' % (col, stat))

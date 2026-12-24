@@ -1,0 +1,49 @@
+# format                        = NBODY-SNAPSHOT 2
+# creator                       = HENDOS (C, src/main.c)
+# date                          = 2026-12-24 09:44:18
+# runid                         = trip
+# parameter_file                = trip.nml
+# initial_conditions            = ics.dat
+# n                             = 3
+# total_mass_Msun               =   3.0000000000000000E+00
+# units                         = mass Msun, length pc, velocity km/s, time Myr, energy Msun (km/s)^2
+# frame                         = centre of mass of the initial conditions, non-rotating
+# particle_types                = star 3
+# time_Myr                      =   0.0000000000000000E+00
+# bodies                        = 2
+# physics                       = gravity binaries few_body regularised
+# tidal                         = none
+# groups_as_one_body            = 1
+# binaries_closed               = 0
+# binaries_opened               = 0
+# few_body_groups_formed        = 1
+# few_body_groups_opened        = 0
+# triples_frozen                = 0
+# regularised_steps             = 0
+# energy_change_frozen_triples  =   0.0000000000000000E+00
+# softening_pc                  =   0.0000000000000000E+00
+# eta                           =   1.0000000000000000E-02
+# etap                          =   1.0000000000000001E-01
+# niter                         = 1
+# kmax                          = 40
+# dtmax_yr                      =   4.7805766938230663E+03
+# energy_kinetic                =   2.2364769807222018E+01
+# energy_potential              =  -4.4729711668340329E+01
+# energy_tidal                  =   0.0000000000000000E+00
+# energy_total                  =  -2.2364941861118307E+01
+# energy_initial                =  -2.2364941861118307E+01
+# energy_error                  =   0.0000000000000000E+00
+# energy_error_max              =   0.0000000000000000E+00
+# virial_ratio                  =   4.9999807673814711E-01
+# lagrangian_radii_10_50_90_pc  =   1.6666666666666668E-03  1.6666666666666668E-03  3.3333333333333335E-03
+# centre_of_mass_pc             =   0.0000000000000000E+00  0.0000000000000000E+00  0.0000000000000000E+00
+# centre_of_mass_velocity_km_s  =   0.0000000000000000E+00  1.5532790814861715E-16  0.0000000000000000E+00
+# wall_time_s                   =   4.4428000023799541E-05
+# star_steps                    = 0
+# columns                       = id m x y z vx vy vz type phi dt
+# column_units                  = - Msun pc pc pc km/s km/s km/s - (km/s)^2 yr
+# column_notes                  = type = particle type; phi = gravitational + tidal potential per unit mass; dt = current timestep
+# end_header
+         1  1.0000000000000000E+00 -1.6166666666666669E-03  0.0000000000000000E+00  0.0000000000000000E+00  0.0000000000000000E+00  4.1018340633465797E+00  0.0000000000000000E+00 star         -4.38693562E+01  5.83566491E-01
+         2  1.0000000000000000E+00 -1.7166666666666667E-03  0.0000000000000000E+00  0.0000000000000000E+00  0.0000000000000000E+00 -5.1727734977522930E+00  0.0000000000000000E+00 star         -4.38693562E+01  5.83566491E-01
+         3  1.0000000000000000E+00  3.3333333333333335E-03  0.0000000000000000E+00  0.0000000000000000E+00  0.0000000000000000E+00  1.0709394344057144E+00  0.0000000000000000E+00 star         -1.72036691E+00  5.83566491E-01

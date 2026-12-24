@@ -109,6 +109,60 @@ static int typecode(const char *name)
  * legacy: lines  m x y z vx vy vz, optional # lines at the top
  * Units Msun, pc, km/s. Velocities are converted to internal units and
  * everything is moved to the centre-of-mass frame. */
+/* the input stars are checked before anything is done with them (code
+ * audit, 23 Dec 2026: repeated ids and negative masses were accepted, and two
+ * stars at one point stopped the run with an error about regularisation).
+ * Zero masses are allowed (test particles). */
+static int cmpint(const void *a, const void *b)
+{
+    int x = *(const int *)a, y = *(const int *)b;
+    return (x > y) - (x < y);
+}
+static const double (*cmppos)[3];
+static int cmpposidx(const void *a, const void *b)
+{
+    const double *p = cmppos[*(const int *)a], *q = cmppos[*(const int *)b];
+    for (int k = 0; k < 3; k++)
+        if (p[k] != q[k]) return (p[k] > q[k]) - (p[k] < q[k]);
+    return 0;
+}
+static void checkstars(const char *fname)
+{
+    int nbad = 0;
+    double mtot = 0.0;
+    for (int i = 0; i < n; i++) {
+        int fin = isfinite(m[i]);
+        for (int k = 0; k < 3; k++) fin = fin && isfinite(r[i][k]) && isfinite(v[i][k]);
+        if (!fin && ++nbad <= 5)
+            printf(" ERROR: star %d (line %d of the stars) has a mass, position or velocity that "
+                   "is not a number\n", id[i], i + 1);
+        else if (m[i] < 0.0 && ++nbad <= 5)
+            printf(" ERROR: star %d has a negative mass (%g Msun)\n", id[i], m[i]);
+        if (fin && m[i] > 0.0) mtot += m[i];
+    }
+    if (nbad == 0 && mtot <= 0.0) {
+        printf(" ERROR: the total mass of the stars is not positive\n");
+        nbad++;
+    }
+    int *w = xalloc(sizeof(int) * (size_t)(n > 0 ? n : 1));
+    memcpy(w, id, sizeof(int) * (size_t)n);
+    qsort(w, (size_t)n, sizeof(int), cmpint);
+    for (int i = 1; i < n; i++)
+        if (w[i] == w[i - 1] && ++nbad <= 5) printf(" ERROR: two stars have the id %d\n", w[i]);
+    for (int i = 0; i < n; i++) w[i] = i;
+    cmppos = (const double (*)[3])r;
+    qsort(w, (size_t)n, sizeof(int), cmpposidx);
+    for (int i = 1; i < n; i++)
+        if (!cmpposidx(&w[i], &w[i - 1]) && ++nbad <= 5)
+            printf(" ERROR: stars %d and %d are at the same position\n", id[w[i - 1]], id[w[i]]);
+    free(w);
+    if (nbad > 0) {
+        printf(" ERROR: %d problem(s) with the stars in %s (only the first 5 are listed)\n", nbad,
+               fname);
+        exit(1);
+    }
+}
+
 void readic(void)
 {
     FILE *f = fopen(icfile, "r");
@@ -199,6 +253,7 @@ void readic(void)
         i++;
     }
     fclose(f);
+    checkstars(icfile);
     /* km/s to internal units, then to the centre-of-mass frame */
     double com[3] = {0, 0, 0}, cov[3] = {0, 0, 0}, mtot = 0.0;
     for (int i = 0; i < n; i++) {
@@ -751,6 +806,37 @@ static void ananame(const char *name, char *fname)
     sprintf(fname, "%s%s_ana_%s.dat", datadir, runid, name);
 }
 
+/* a run carried on (restart file or snapshot) at time tcut (Myr) appends to
+ * files that may already hold rows after tcut, if it carries on from an
+ * earlier point than where the first run got to (code audit, 23 Dec 2026:
+ * duplicated rows, time running backwards). Drop every data line whose first
+ * number is later than tcut; header lines (#) are kept. Written to a
+ * temporary file first, so a crash leaves the old file whole. */
+void trimafter(const char *fname, double tcut)
+{
+    char tmp[2 * NSTR + 8], *line = NULL;
+    size_t cap = 0;
+    int ndrop = 0;
+    FILE *in = fopen(fname, "r");
+    if (!in) return;
+    snprintf(tmp, sizeof tmp, "%s.tmp", fname);
+    FILE *out = fopen(tmp, "w");
+    if (!out) { fclose(in); return; }
+    double tol = 1e-9 * fmax(1.0, fabs(tcut));
+    while (getline(&line, &cap, in) > 0) {
+        double t;
+        if (line[0] != '#' && sscanf(line, "%lf", &t) == 1 && t > tcut + tol) { ndrop++; continue; }
+        fputs(line, out);
+    }
+    free(line);
+    fclose(in);
+    if ((ferror(out) | fclose(out)) != 0) { remove(tmp); return; }
+    if (ndrop == 0) { remove(tmp); return; }
+    if (rename(tmp, fname) == 0)
+        printf(" NOTE: %d line(s) after %.6f Myr removed from %s (this run carries on from "
+               "there)\n", ndrop, tcut, fname);
+}
+
 void ana_init(void)
 {
     char fname[2 * NSTR];
@@ -758,6 +844,7 @@ void ana_init(void)
     if (!lagrangian) return;
     ananame("lagrangian", fname);
     if ((time0 > 0.0 || restart_) && stat(fname, &st) == 0) {
+        trimafter(fname, tcarry);
         flagr = fopen(fname, "a");            /* carry on with the existing file */
     } else {
         flagr = fopen(fname, "w");

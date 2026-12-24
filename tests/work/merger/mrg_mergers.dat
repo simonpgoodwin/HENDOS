@@ -1,0 +1,8 @@
+# format                        = NBODY-MERGERS 1
+# runid                         = mrg
+# units                         = mass Msun, length pc, velocity km/s, time Myr
+# columns                       = time id1 m1 type1 id2 m2 type2 id m type x y z vx vy vz separation
+# column_units                  = Myr - Msun - - Msun - - Msun - pc pc pc km/s km/s km/s Rsun
+# column_notes                  = stars id1 and id2 merged to make star id (the id of the more massive); x..vz are the new star
+# end_header
+  3.4916579849288650E-05         1  1.0000000000000000E+00 star                 2  2.0000000000000000E+00 star                 2  3.0000000000000000E+00 star          8.4609311165466349E-18 -7.1428565944193743E-03  0.0000000000000000E+00  3.4225432772640038E-13  3.0716579538791999E-05  0.0000000000000000E+00  6.18354273E+00

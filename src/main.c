@@ -244,6 +244,9 @@ int main(int argc, char **argv)
     if (usetree) treealloc();
 
     nout = (int)lround((tend - time0) / tout);
+    if (nout >= 1 && fabs(time0 + nout * tout - tend) > 1e-9 * fmax(1.0, fabs(tend)))
+        printf(" WARNING: tend (%.6g Myr) is not a whole number of tout after the start: the run "
+               "ends at %.6g Myr\n", tend, time0 + nout * tout);
     if (nout < 1) {
         printf(" ERROR: tend must be at least one tout after the start time of the initial "
                "conditions (%.4f Myr)\n", time0);
@@ -255,6 +258,14 @@ int main(int argc, char **argv)
         return 1;
     }
     if (tsnap > 0.0) nsnap = (int)fmax(1.0, round(tsnap / tout));
+    /* snapshot names give the time to 1e-4 Myr, so closer snapshots would
+     * overwrite each other (code audit, 23 Dec 2026) */
+    if (nsnap > 0 && nsnap * tout < 0.99999e-4) {
+        printf(" ERROR: snapshots %.3g Myr apart: the interval between snapshots must be at "
+               "least 1e-4 Myr (100 yr),\n        as their file names give the time to 1e-4 Myr\n",
+               nsnap * tout);
+        return 1;
+    }
     if (tana > 0.0) nana = (int)fmax(1.0, round(tana / tout));
     if (trestart > 0.0) nrest = (int)fmax(1.0, round(trestart / tout));
 
@@ -267,6 +278,14 @@ int main(int argc, char **argv)
     tend8 = (int64_t)1 << kmax;
 
     tbase = time0 / tunit;
+    /* a run carried on from an earlier point drops the later rows of the
+     * files it appends to (the analysis files in ana_init, and the mergers) */
+    tcarry = restart_ ? time : time0;
+    if (restart_ || time0 > 0.0) {
+        char mf[2 * NSTR];
+        snprintf(mf, sizeof mf, "%s%s_mergers.dat", datadir, runid);
+        trimafter(mf, tcarry);
+    }
     if (restart_) {
         if (nana > 0) ana_init();
     } else {

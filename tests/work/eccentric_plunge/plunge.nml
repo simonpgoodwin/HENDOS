@@ -1,0 +1,47 @@
+&run
+  tend = 0.0006624161378544957
+  tout = 6.624161378544957d-05
+  eps = 0.0
+  restart = .false.
+  runid = 'plunge'
+  icfile = 'ics.dat'
+/
+
+&output
+  datadir = '.'
+  screen = 'verbose'
+  tsnap = 6.624161378544957d-05
+  trestart = 0.0
+/
+
+&analysis
+  tana = 0.0
+/
+
+&tides
+  tidal = 'none'
+/
+
+&tree
+  usetree = .false.
+/
+
+&neighbours
+  useac = .false.
+/
+
+&binaries
+  closebinaries = .true.
+  fewbody = .true.
+/
+
+&collisions
+  rcoll = 0.0
+  mergers = .true.
+/
+
+&integrator
+  eta = 0.01
+  niter = 1
+/
+

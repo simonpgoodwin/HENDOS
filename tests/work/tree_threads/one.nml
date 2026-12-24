@@ -1,0 +1,51 @@
+&run
+  tend = 0.25
+  tout = 0.25
+  eps = 0.0
+  restart = .false.
+  runid = 'one'
+  icfile = 'ics.dat'
+/
+
+&output
+  datadir = '.'
+  screen = 'verbose'
+  tsnap = 0.25
+  trestart = 0.0
+/
+
+&analysis
+  tana = 0.0
+/
+
+&tides
+  tidal = 'none'
+/
+
+&tree
+  usetree = .true.
+/
+
+&neighbours
+  useac = .false.
+/
+
+&binaries
+  closebinaries = .true.
+  fewbody = .true.
+/
+
+&collisions
+  rcoll = 0.0
+  mergers = .true.
+/
+
+&integrator
+  eta = 0.01
+  niter = 1
+/
+
+&computing
+  nompj = 64
+/
+

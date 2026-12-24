@@ -44,6 +44,7 @@ extern const char *typename_[NTYPES + 1];
 EXT char runid[64], icfile[NSTR], datadir[NSTR], screen[32], tidal[32];
 EXT char pfilename[NSTR];
 EXT double tend, tout, eps, eps2, tsnap, dewarn, trestart, tana;
+EXT double tcarry;   /* time (Myr) a run carries on from (restart or snapshot) */
 EXT int lagrangian, lverbose, restart_;
 EXT double oorta, oortb, rho0, tij[3][3], omegat;
 EXT double ttid[3][3], omega;          /* tide in internal units */
@@ -129,6 +130,7 @@ void snapname(double time, char *fname);
 void snapshot(double time, int64_t nforce);
 void hdrcommon(FILE *f);
 void ana_init(void);
+void trimafter(const char *fname, double tcut);
 void ana_do(double time);
 void ana_end(void);
 void checkrunid(int nsnap, int nana);
