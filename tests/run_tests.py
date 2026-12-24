@@ -754,6 +754,213 @@ def test_restart_regularised(t):
 
 
 # ----------------------------------------------------------------------
+# tests added after the code audit of 23 December 2026 (one per finding the
+# tests had not caught; the set-ups follow the audit's check_findings.py).
+# These run with collisions ON where it matters: DEFAULTS has rcoll = 0.
+AU = 1 / 206264.806
+RSUN = 6.957e8 / PC
+
+
+def _pair(a_au, q_rsun, mass, offset=0.0):
+    """Equal-mass binary at apocentre with pericentre q_rsun: (m, pos, vel), period."""
+    a = a_au * AU
+    m, p, v, per = binary(mass, mass, a, 1 - q_rsun * RSUN / a)
+    return (m, p + np.array([0, 0, offset]), v), per
+
+
+def _onlookers(n=20, r=5.0, seed=1):
+    rng = np.random.default_rng(seed)
+    return (np.full(n, 0.01), np.array([r * sphere_point(rng) for _ in range(n)]),
+            np.zeros((n, 3)))
+
+
+def _join(*sets):
+    return [np.concatenate([x[0] for x in sets])] + [np.vstack([x[k] for x in sets])
+                                                     for k in (1, 2)]
+
+
+def _hermite(t, runid, limit=None, **changes):
+    """Run hermite without raising on failure: (exit status, screen output)."""
+    import resource
+    import signal
+    pfile = t.write_params(runid, 'ics.dat', **changes)
+
+    def pre():
+        signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))
+    r = subprocess.run([t.hermite, os.path.basename(pfile)], cwd=t.dir, text=True,
+                       capture_output=True, preexec_fn=pre if limit else None)
+    return r.returncode, r.stdout
+
+
+def test_two_mergers_one_block(t):
+    """Two binaries with pericentres inside rcoll merge in the same block: both
+    mergers happen and the run goes on (it used to stop: a group left with one
+    star was integrated again)."""
+    (s1, per), (s2, _) = _pair(100, 5, 0.5), _pair(100, 5, 0.5, 0.5)
+    t.write_ics('ics.dat', *_join(s1, s2, _onlookers(seed=3)))
+    r = t.run('mm', 'ics.dat', run__tend=20 * per, run__tout=2 * per, output__tsnap=2 * per,
+              collisions__rcoll=10.0)
+    t.check('mergers', r.log.count('MERGER'), 2, 'equal')
+    t.check('stars left', len(r.last.m), 22, 'equal')      # (4 + 20 onlookers - 2)
+
+
+def test_collision_any_tout(t):
+    """A binary whose pericentre is inside rcoll collides whatever tout is (it
+    used to be made a Kepler binary, never to collide, unless tout was P/2)."""
+    s, per = _pair(100, 5, 1.0)
+    t.write_ics('ics.dat', *_join(s, _onlookers()))
+    for div in (4, 20):
+        r = t.run('c%d' % div, 'ics.dat', run__tend=10 * per, run__tout=per / div,
+                  output__tsnap=per, collisions__rcoll=10.0)
+        t.check('mergers with tout = P/%d' % div, r.log.count('MERGER'), 1, 'equal')
+
+
+def test_pericentre_landing(t):
+    """A regularised pair whose stretch ends exactly at a 5 Rsun pericentre of a
+    20 AU orbit keeps its energy (the last Taylor step gave dE/E = 1.2e-3)."""
+    s, per = _pair(20, 5, 1.0)
+    t.write_ics('ics.dat', *_join(s, _onlookers()))
+    r = t.run('lp', 'ics.dat', run__tend=2 * per, run__tout=per / 2, output__tsnap=per / 2,
+              binaries__gclose=1e-30, binaries__gopen=2e-30)
+    t.check('energy error', energy_error(r.last), 1e-6)
+
+
+def test_restart_changed_tout(t):
+    """A restart with a different tout is refused, naming tout (times used to be
+    wrong and snapshots overwritten)."""
+    t.write_ics('ics.dat', *plummer(100, 0.5, 0.5))
+    kw = dict(output__trestart=0.5, output__tsnap=0.5)
+    rc, log = _hermite(t, 'x', run__tend=1.0, run__tout=0.25, **kw)
+    t.check('first run finished', rc, 0, 'equal')
+    rc, log = _hermite(t, 'x', run__tend=3.0, run__tout=0.125, run__restart=True, **kw)
+    t.check('restart with tout 0.125 refused', rc != 0 and 'ERROR: tout' in log, True, 'equal')
+    rc, log = _hermite(t, 'x', run__tend=2.0, run__tout=0.25, run__restart=True, **kw)
+    t.check('restart with the same tout runs', rc, 0, 'equal')
+
+
+def test_restart_full_disk(t):
+    """A restart file that cannot be written in full leaves the old one usable,
+    and says so (it used to be replaced by a truncated file, silently)."""
+    t.write_ics('ics.dat', *plummer(400, 0.5, 0.5))
+    kw = dict(run__tout=0.25, output__trestart=0.25, output__tsnap=0.0)
+    _hermite(t, 'x', run__tend=0.25, **kw)
+    f = os.path.join(t.dir, 'x_restart.bin')
+    size = os.path.getsize(f)
+    rc, log = _hermite(t, 'x', run__tend=0.5, run__restart=True, limit=size // 2, **kw)
+    t.check('warning given', 'could not be written in full' in log, True, 'equal')
+    t.check('restart file kept (bytes)', os.path.getsize(f), size, 'equal')
+    rc, log = _hermite(t, 'x', run__tend=1.0, run__restart=True, **kw)
+    t.check('the kept file restarts', rc, 0, 'equal')
+
+
+def test_ensemble_unfinished(t):
+    """An ensemble member that did not finish is reported as unfinished, not
+    counted as run (its log used to be enough)."""
+    for i in (1, 2):
+        t.write_ics('ics_e%03d.dat' % i, *plummer(100, 0.5, 0.5, i))
+    t.write_ics('ics.dat', *plummer(100, 0.5, 0.5, 1))
+    pf = t.write_params('e', 'ics.dat', run__nensemble=2, run__tend=0.5, run__tout=0.25)
+    subprocess.run([t.hermite, os.path.basename(pf)], cwd=t.dir, capture_output=True)
+    log2 = os.path.join(t.dir, 'e_e002.log')
+    lines = open(log2).read().split('\n')
+    with open(log2, 'w') as f:                          # as if killed part way
+        f.write('\n'.join(x for x in lines if 'finished at t' not in x))
+    t.write_ics('ics_e003.dat', *plummer(100, 0.5, 0.5, 3))
+    pf = t.write_params('e', 'ics.dat', run__nensemble=3, run__tend=0.5, run__tout=0.25)
+    r = subprocess.run([t.hermite, os.path.basename(pf)], cwd=t.dir, capture_output=True,
+                       text=True)
+    t.check('member 2 reported unfinished', bool(re.search(r'member +2 +unfinished', r.stdout)),
+            True, 'equal')
+    t.check('member 3 run', os.path.exists(os.path.join(t.dir, 'e_e003.log')), True, 'equal')
+
+
+def test_restart_no_duplicates(t):
+    """A restart from an earlier restart file drops the later rows of the
+    analysis file before appending (rows used to be duplicated)."""
+    t.write_ics('ics.dat', *plummer(100, 0.5, 0.5))
+    kw = dict(run__tout=0.25, analysis__tana=0.25, output__tsnap=0.5)
+    _hermite(t, 'x', run__tend=1.0, output__trestart=1.0, **kw)
+    rst, keep = os.path.join(t.dir, 'x_restart.bin'), os.path.join(t.dir, 'keep.bin')
+    shutil.copy(rst, keep)
+    _hermite(t, 'x', run__tend=2.0, run__restart=True, output__trestart=0.0, **kw)
+    shutil.copy(keep, rst)
+    _hermite(t, 'x', run__tend=3.0, run__restart=True, output__trestart=0.0, **kw)
+    tt = [float(x.split()[0]) for x in open(os.path.join(t.dir, 'x_ana_lagrangian.dat'))
+          if x[0] != '#']
+    t.check('repeated times', len(tt) - len(set(tt)), 0, 'equal')
+    t.check('times in order', bool(np.all(np.diff(tt) > 0)), True, 'equal')
+
+
+def test_input_checks(t):
+    """Bad stars are refused with an error that names the problem (zero mass is
+    allowed)."""
+    m, p, v = plummer(20, 0.5, 0.5)
+    cases = {'two stars have the id': lambda q: q.__setitem__(3, q[0]),
+             'negative mass': None, 'same position': None}
+    for what in cases:
+        mm, pp, vv = m.copy(), p.copy(), v.copy()
+        ids = None
+        if what == 'negative mass':
+            mm[3] = -1.0
+        elif what == 'same position':
+            pp[1] = pp[0]
+        t.write_ics('ics.dat', mm, pp, vv)
+        if what == 'two stars have the id':
+            txt = open(os.path.join(t.dir, 'ics.dat')).read().split('\n')
+            k = [i for i, x in enumerate(txt) if x and x[0] != '#']
+            txt[k[3]] = ('%10d' % 1) + txt[k[3]][10:]
+            open(os.path.join(t.dir, 'ics.dat'), 'w').write('\n'.join(txt))
+        rc, log = _hermite(t, 'x', run__tend=0.25)
+        t.check('refused: ' + what, rc != 0 and what in log, True, 'equal')
+    mm = m.copy()
+    mm[3] = 0.0
+    t.write_ics('ics.dat', mm, p, v)
+    rc, log = _hermite(t, 'x0', run__tend=0.25)
+    t.check('zero mass runs', rc, 0, 'equal')
+
+
+def test_systems_agree(t):
+    """The cluster with each bound system as one body: the code's header and
+    hendosanalysis.py agree, and both stars of an escaping binary count as
+    unbound."""
+    import hendosanalysis as ha
+    rng = np.random.default_rng(5)
+    m, pos, vel = plummer(100, 0.5, 0.5, seed=7)
+    mb, pb, vb = [], [], []
+    for k in range(30):
+        mk, pk, vk, _ = binary(0.3, 0.2, 10 ** rng.uniform(-3.5, -2.5), rng.uniform(0, 0.9))
+        mb += list(mk)
+        pb += list(pk + pos[k])
+        vb += list(vk + vel[k])
+    me, pe, ve, _ = binary(0.5, 0.5, 50 * AU, 0.0)
+    m = np.concatenate([mb, m[30:], me])
+    pos = np.vstack([pb, pos[30:], pe + [20, 0, 0]])
+    vel = np.vstack([vb, vel[30:], ve + [3, 0, 0]])
+    t.write_ics('ics.dat', m, pos, vel)
+    r = t.run('s', 'ics.dat', run__tend=0.5, run__tout=0.25, output__tsnap=0.25)
+    s = r.last
+    py = ha.systems_summary(s)
+    t.check('virial ratio of systems, code - Python', s.value('virial_ratio_systems') - py['q'],
+            1e-8)
+    t.check('binaries, code - Python', int(s.value('systems_binaries')) - py['binaries'], 0,
+            'equal')
+    e = ha.system_specific_energy(s)[np.isin(s.id, [len(m) - 1, len(m)])]
+    t.check('escaping binary: stars counted bound', int((e < 0).sum()), 0, 'equal')
+
+
+def test_tide_wide_binary(t):
+    """In the solar tide a 3000 AU binary is not made a group (groups do not
+    feel the tide inside), while a 100 AU one is."""
+    for a_au, want in ((3000, 0), (100, 1)):
+        mk, pk, vk, _ = binary(0.5, 0.5, a_au * AU, 0.5)
+        t.write_ics('ics.dat', mk, pk, vk)
+        r = t.run('w%d' % a_au, 'ics.dat', run__tend=0.5, run__tout=0.25, tides__tidal='solar')
+        nc = int(r.last.value('binaries_closed') or 0) + int(r.last.value('few_body_groups_formed') or 0)
+        t.check('%d AU binary grouped' % a_au, min(nc, 1), want, 'equal')
+
+
+# ----------------------------------------------------------------------
 def all_tests():
     tests = [(name[5:], fn) for name, fn in globals().items()
              if name.startswith('test_') and callable(fn)]

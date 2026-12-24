@@ -109,7 +109,10 @@ def velocity_dispersion(snap):
 # ----------------------------------------------------------------------
 # multiple systems
 # ----------------------------------------------------------------------
-G_PC = 4.300917e-3        # G in pc (km/s)^2 / Msun
+# G in pc (km/s)^2 / Msun, exactly as the code has it (GM_sun / pc; it was
+# 4.300917e-3, 7 digits, so the systems' energies differed from the code's
+# in the 7th digit)
+G_PC = 1.32712440018e20 / 3.0856775814913673e16 / 1.0e6
 
 
 def find_systems(pos, just=False, nlocal=40):

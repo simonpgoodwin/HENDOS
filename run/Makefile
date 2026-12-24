@@ -9,8 +9,8 @@
 # The N-body code is in ../src (C); the initial conditions generator is
 # in ../src/ics (Fortran). Output from runs goes in ./data (or wherever
 # datadir in params.nml says).
-# The old Fortran version of the N-body code (the only one with the
-# Barnes-Hut tree) is kept in ../archive/fortran, with its own Makefile.
+# The old Fortran version of the N-body code is kept in ../archive/fortran,
+# with its own Makefile. (Both have the Barnes-Hut tree.)
 
 CC      = gcc
 CFLAGS  = -O3 -march=native -fopenmp -std=gnu11 -Wall

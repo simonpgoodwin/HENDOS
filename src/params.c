@@ -69,6 +69,9 @@ typedef struct {
     int len;            /* room for text */
 } Param;
 
+static char seen[32][64];   /* the sections parsefile found */
+static int nseen;
+
 static Param table[] = {
     {"run", "runid", 's', runid, sizeof runid},
     {"run", "icfile", 's', icfile, sizeof icfile},
@@ -245,11 +248,13 @@ static int parsefile(const char *pfile)
         ntok++;
     }
     char sec[64] = "";
+    nseen = 0;
     for (int t = 0; t < ntok;) {
         if (tok[t][0] == '&') {
             snprintf(sec, sizeof sec, "%s", tok[t] + 1);
             lower(sec);
             if (!strcmp(sec, "run")) gotrun = 1;
+            if (nseen < 32) snprintf(seen[nseen++], sizeof seen[0], "%s", sec);
             t++;
         } else if (!strcmp(tok[t], "/")) {
             sec[0] = 0;
@@ -332,6 +337,7 @@ void readparams(const char *pfile)
     if (strchr(datadir, ' ')) BAD("datadir name must not contain spaces");
     if (!runid[0]) BAD("runid must be set in &run - it is used in all output file names");
     else if (!safename(runid)) BAD("runid may only contain letters, digits, - _ and . (no spaces)");
+    else if (strlen(runid) > 32) BAD("runid must be 32 characters or fewer");
     if (!icfile[0]) BAD("icfile must be set in &run");
     else if (strchr(icfile, ' ')) BAD("icfile name must not contain spaces");
     if (tout <= 0.0) BAD("tout must be > 0");
@@ -339,6 +345,17 @@ void readparams(const char *pfile)
     if (!strcmp(screen, "verbose")) lverbose = 1;
     else if (!strcmp(screen, "standard")) lverbose = 0;
     else BAD("screen must be 'standard' or 'verbose'");
+    if (lverbose) {                     /* the sections left out (standard values) */
+        char miss[512] = "";
+        for (int k = 0; table[k].sec; k++) {
+            int found = 0, dup = 0;
+            for (int q = 0; q < nseen; q++) found |= !strcmp(seen[q], table[k].sec);
+            for (int k2 = 0; k2 < k; k2++) dup |= !strcmp(table[k2].sec, table[k].sec);
+            if (!found && !dup && strlen(miss) + strlen(table[k].sec) + 3 < sizeof miss)
+                sprintf(miss + strlen(miss), " &%s", table[k].sec);
+        }
+        if (miss[0]) printf("  sections not in %s (standard values used):%s\n", pfile, miss);
+    }
     if (tsnap < 0.0 || tana < 0.0) BAD("tsnap and tana must be >= 0 (0 = off)");
     if (eta <= 0.0 || etap <= 0.0 || etas <= 0.0) BAD("eta, etap and etas must be > 0");
     if (niter < 1) BAD("niter must be >= 1");

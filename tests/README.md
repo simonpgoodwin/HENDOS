@@ -66,6 +66,20 @@ log, snapshots) are left in `tests/work/<test name>/` to look at.
 | `eccentric_plunge` | a binary with e = 0.9999 (pericentre 2 Rsun) whose apocentre reaches towards a third star | regularised while it plunges; energy (1e-6; gives 1e-9). This found the need to cap the steps of bodies near a group (`src/ar.c`, TIMESTEPS) |
 | `hyperbolic_plunge` | two stars on an unbound orbit pass within 2 Rsun | regularised as an unbound pair; energy; no steps held at kmax |
 | `restart_regularised` | a cluster with 30 binaries (regularised groups) stopped half way and restarted | ends exactly where the unbroken run ends (to the last digit) |
+| `two_mergers_one_block` | two binaries with pericentres inside `rcoll` merging in the same block | both merge and the run goes on |
+| `collision_any_tout` | a binary with its pericentre inside `rcoll`, `tout` = P/4 and P/20 | it collides whatever `tout` is |
+| `pericentre_landing` | a regularised 20 AU pair whose stretch ends exactly at its 5 Rsun pericentre | energy kept to 1e-6 |
+| `restart_changed_tout` | a restart with a different `tout` | refused, naming `tout`; with the same `tout` it runs |
+| `restart_full_disk` | a restart file that cannot be written in full (file size limit) | the old one is kept, works, and a warning is given |
+| `ensemble_unfinished` | an ensemble member whose log shows it did not finish | reported as unfinished, not counted as run; new members still run |
+| `restart_no_duplicates` | a restart from an earlier restart file | no repeated times in the analysis file, times in order |
+| `input_checks` | repeated id, negative mass, two stars at one point; zero mass | the first three refused naming the problem; zero mass runs |
+| `systems_agree` | 30 binaries and an escaping binary | header `virial_ratio_systems` and binary count agree with `hendosanalysis.py`; neither star of the escaping binary counted bound |
+| `tide_wide_binary` | a 3000 AU and a 100 AU binary in the solar tide | the first is not grouped, the second is |
+
+The last ten were added after the code audit of 23 December 2026, one for each
+fault the tests had not caught: until then every test but the merger tests ran
+with `rcoll` = 0.
 
 The limits are deliberately loose enough not to fail for harmless reasons
 (a different compiler or number of threads) and tight enough to catch a real
