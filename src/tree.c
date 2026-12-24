@@ -487,8 +487,12 @@ void treeforce(int i, double a[3], double jk[3], double *tmin2, double *rm2)
 
 /* sum over bodies (except those in ex[0..nex-1]) of m/d^3 at xc, and the
  * squared shortest pairwise free-fall/flyby time, using the monopoles of
- * accepted nodes - for the perturbation gamma of a group. The excluded
- * bodies are next to xc, so any node holding one of them is opened. */
+ * accepted nodes - for the perturbation gamma of a group. A node holding an
+ * excluded body is never accepted whole. (An internal node holding one is
+ * always opened anyway, since the body is next to xc, but a leaf with a
+ * single star has size 0 and used to be accepted: a pair could be counted
+ * as perturbed by its own member, which delayed closing it - code audit,
+ * 23 December 2026.) */
 void treeperturb(const double xc[3], const double vc[3], double mb, int nex, const int *ex,
                  double *sum3, double *tp2)
 {
@@ -497,7 +501,12 @@ void treeperturb(const double xc[3], const double vc[3], double mb, int nex, con
     while (node < nnode) {
         double rr[3] = {tcom[node][0] - xc[0], tcom[node][1] - xc[1], tcom[node][2] - xc[2]};
         double d2 = dot3(rr, rr);
-        if (tbmax[node] * tbmax[node] < theta2 * d2) {
+        int holds = 0;
+        if (tleaf[node])
+            for (int k = tfirst[node]; k < tfirst[node] + tcount[node]; k++)
+                for (int e = 0; e < nex; e++)
+                    if (ex[e] == tperm[k]) holds = 1;
+        if (!holds && tbmax[node] * tbmax[node] < theta2 * d2) {
             double dv[3] = {tcv[node][0] - vc[0], tcv[node][1] - vc[1], tcv[node][2] - vc[2]};
             double d3 = d2 * sqrt(d2);
             s += tm[node] / d3;

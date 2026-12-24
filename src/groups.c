@@ -1254,6 +1254,10 @@ void bincheck(int64_t t8, double tnow)
             double rr[3] = {bx[k][0][0] - bx[k][1][0], bx[k][0][1] - bx[k][1][1],
                             bx[k][0][2] - bx[k][1][2]};
             if (bnum[k] == 2 && 0.5 * dot3(vr, vr) < m[i] / norm3(rr)) {
+                /* never a Kepler binary if its pericentre is inside rcoll, as in
+                 * pairstate: it would never collide (code audit, 23 Dec 2026:
+                 * whether such a pair merged depended on tout) */
+                if (rcoll > 0.0 && pericentre(m[i], rr, vr) < rcolli) continue;
                 dbgbefore(tnow);
                 tokepler(i, tnow);
                 dbgafter("AR->kep", tnow);

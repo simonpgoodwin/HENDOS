@@ -95,12 +95,19 @@
  * LANDING. The end of each stretch must be hit exactly in time, but the
  * steps are in s, not t. The last step is aimed at the end (dt/ds is
  * about 1/U) and then corrected by secant iteration in s until it ends
- * within LANDTOL (1e-6) of the length of that last step from the end; the
- * rest is covered by a second-order Taylor step in time, whose error (of
- * order LANDTOL^3) is far below anything else. Iterating the secant to
- * 1e-14 instead took six extrapolated steps per landing, and with short
+ * within LANDTOL (1e-9) of the length of that last step from the end; the
+ * rest is covered by a second-order Taylor step in time. That step's error
+ * is NOT always negligible: if the stretch ends during a very close
+ * pericentre passage, the leftover can be a sizeable fraction of the
+ * pericentre time. With LANDTOL 1e-6 a 20 AU binary with a 5 Rsun
+ * pericentre, whose stretch ended at pericentre, picked up dE/E = 1.2e-3
+ * (energy good to 4e-9 before the Taylor step); with 1e-9 it is below 1e-8
+ * (code audit, 23 December 2026). On the 1k multiples benchmark 1e-9 costs
+ * about 3% and makes no measurable difference there. Iterating the secant
+ * to 1e-14 instead took six extrapolated steps per landing, and with short
  * stretches (strong perturbers with short steps) that was 84% of all the
- * work.
+ * work. (A better test would compare the leftover with the closest pair's
+ * own dynamical time; not done.)
  *
  * TIMESTEPS. The corrections vary on the group's internal timescale. Once
  * a body has taken a step with them, the Aarseth criterion sees how fast
@@ -155,7 +162,7 @@
 #define GHORFAC 100.0    /* >>> CHANGE HERE: a perturber is 'strong' if its gamma_j >
                             GHORFAC gpert; the group is never integrated past the end of a
                             strong perturber's step (see THE OUTSIDE WORLD above) */
-#define LANDTOL 1.0e-6   /* a landing stops within this fraction of the last stretch
+#define LANDTOL 1.0e-9   /* a landing stops within this fraction of the last stretch
                             of the end (see LANDING above) */
 #define CAPFRAC 1.0e-4   /* >>> CHANGE HERE: a correction larger than this fraction of
                             a body's force limits its step when a group is made (see
@@ -869,6 +876,18 @@ static void arintegrate(int k)
     int64_t nst = 0;
     int nfail = 0, ic = 0, jc = 0;
     if (dtot <= 0.0) {
+        bend[k] = tgt;
+        return;
+    }
+    /* one star left after a merger in an earlier stretch: it just moves with
+     * the c.o.m. until bincheck opens the group (there is no U to step with) */
+    int alive = 0;
+    for (int l = 0; l < s.nm; l++)
+        if (s.m[l] > 0.0) alive++;
+    if (alive < 2) {
+        for (int q = 0; q < 3 * s.nm; q++) y[2 + q] += dtot * y[2 + 3 * s.nm + q];
+        y[0] = dtot;
+        addnode(k, &s, y);
         bend[k] = tgt;
         return;
     }

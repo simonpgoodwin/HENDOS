@@ -260,7 +260,10 @@ The integrator (internal, one group at a time, thread safe)
   step). Weak perturbers whose steps end sooner are held still.
 - `arsetup`, `arintegrate` - set a group up and integrate it to its horizon,
   landing on it exactly (secant iteration in s), merging stars that collide
-  (`armerge`) and keeping the dense output (`addnode`).
+  (`armerge`) and keeping the dense output (`addnode`). A group left with one
+  star by a merger just drifts with its c.o.m. until `bincheck` opens it (only
+  one group is opened per block, so two mergers in one block used to stop the
+  run).
 
 Used by the rest of the code
 - `aralloc`, `arreset`, `armovegroup`, `premap`, `ardirty` - bookkeeping:
@@ -318,7 +321,8 @@ Closing and opening
   booking the energy change of a frozen triple in `efrozen`.
 - `pairstate(i,j)` - 1 if two single stars can be a Kepler binary, 2 if
   they can be a regularised pair (bound, or unbound and coming together),
-  else 0. A pair whose pericentre is inside `rcoll` is never a Kepler binary.
+  else 0. A pair whose pericentre is inside `rcoll` is never a Kepler binary
+  (nor is a regularised pair turned into one in `bincheck`).
 - `tryfreeze(k)` - freezes a regularised group of three if it is a stable
   triple, and records its energy then (`bein`).
 - `tryfew(nb,bod,t8,tnow)` - makes a regularised group of 3 or more stars if
