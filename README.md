@@ -411,6 +411,11 @@ code have not been compiled here, because there is no Fortran compiler in
 this environment.
 
 Known limits of the new parts:
+- with a tide, binaries and groups feel it only at their centre of mass, so
+  pairs the tide perturbs by more than `gclose` (wider than about 2000 AU at
+  1 Msun in the solar tide) are not grouped but integrated directly; grouped
+  systems keep their orientation fixed in the rotating frame (0.56 rad wrong
+  after 20 Myr in the solar tide; orbits unaffected);
 - only triples are frozen; stable quadruples (2+2, 3+1) stay regularised;
 - frozen triples have no secular evolution; the small change in a triple's
   energy while it is frozen is booked in `energy_change_frozen_triples`. A

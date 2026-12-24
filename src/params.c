@@ -376,6 +376,13 @@ void readparams(const char *pfile)
     } else {
         BAD("tidal must be 'none', 'solar' or 'tensor'");
     }
+    /* the tide's own perturbation of a group of size s and mass mb is
+     * gtidal s^3 / mb, gtidal the largest row sum of |ttid| (a bound on its
+     * largest eigenvalue, exact for the solar tensor, which is diagonal) */
+    gtidal = 0.0;
+    if (ltide)
+        for (int k = 0; k < 3; k++)
+            gtidal = fmax(gtidal, fabs(ttid[k][0]) + fabs(ttid[k][1]) + fabs(ttid[k][2]));
     if (closebinaries) {
         if (gclose <= 0.0 || gopen <= gclose) BAD("need 0 < gclose < gopen");
         if (dtclose <= 0.0) BAD("dtclose must be > 0");

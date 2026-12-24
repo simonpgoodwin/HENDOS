@@ -365,6 +365,26 @@ static void collision(int i, int j, double rsep, double q, double tnow)
     exit(1);
 }
 
+/* THE GALACTIC TIDE AND GROUPS. Groups do not feel the tide (or the
+ * Coriolis force) inside: their centre of mass does, their internal motion
+ * does not. So with a tide on, stars are made a group (Kepler binary,
+ * regularised group, frozen triple) only if the tide across the group is
+ * below gclose of its own pull, gtidal s^3 / mb < gclose (s its apocentre,
+ * or its size), and a group is opened when the tide across it passes gopen.
+ * Wider binaries are integrated directly, feeling the tide exactly; they
+ * have long periods, so this costs little. The tide's gamma is also added
+ * to every gamma (gperturb). (Code audit, 23 Dec 2026: a 0.5+0.5 Msun,
+ * e = 0.5 binary in the solar tide kept e = 0.5000 grouped for 20 Myr but
+ * went to 0.4987 at 3000 AU and 0.4982 at 20,000 AU when integrated
+ * directly. In the solar tide gtidal s^3/mb = 1e-6 at about 2000 AU for
+ * 1 Msun.) Still missing: a group's orientation is held in the rotating
+ * frame, where an isolated orbit should turn at -omega (0.56 rad in 20 Myr
+ * in the solar tide); only orientations are affected, not orbits. */
+static double gtide(double s, double mb)
+{
+    return ltide ? gtidal * s * s * s / mb : 0.0;
+}
+
 /* perturbation gamma on a (possible) group of mass mb and size gsize
  * at xc from all bodies except the nex in ex, and the squared shortest
  * pairwise free-fall/flyby time of its c.o.m. Uses rp, vp, and the
@@ -375,7 +395,7 @@ static void gperturb(const double xc[3], const double vcm[3], double mb, double 
     if (usetree && treevalid) {
         double sum3t;
         treeperturb(xc, vcm, mb, nex, ex, &sum3t, tp2);
-        *gam = 2.0 * gsize * gsize * gsize / mb * sum3t;
+        *gam = 2.0 * gsize * gsize * gsize / mb * sum3t + gtide(gsize, mb);
         return;
     }
     double sum3 = 0.0, t2 = HUGE_VAL;
@@ -396,7 +416,7 @@ static void gperturb(const double xc[3], const double vcm[3], double mb, double 
         if (tff < t2) t2 = tff;
         if (tfl < t2) t2 = tfl;
     }
-    *gam = 2.0 * gsize * gsize * gsize / mb * sum3;
+    *gam = 2.0 * gsize * gsize * gsize / mb * sum3 + gtide(gsize, mb);
     *tp2 = t2;
 }
 
@@ -828,6 +848,7 @@ static int pairstate(int i, int j, double tnow)
     if (!bound && pericentre(mb, rr, vr) > PLUNGE * rn) return 0;
     /* gamma scales as size^3, so one sum gives it for both sizes */
     gperturb(xc, vcm, mb, rn, 2, two, &gam, &tp2);
+    if (gtide(bound ? rapo : rn, mb) >= gclose) return 0;   /* (see gtide) */
     if (bound) {
         double gapo = gam * pow(rapo / rn, 3.0);
         int collide = rcoll > 0.0 && pericentre(mb, rr, vr) < rcolli;
@@ -1081,6 +1102,7 @@ static int tryfew(int nb, const int *bod, int64_t t8, double tnow)
         gsize = fmax(gsize, 2.0 * norm3(d));
     }
     gperturb(xc, vcm, mt, gsize, nb, bod, &gam, &tp2);
+    if (gtide(gsize, mt) >= gclose) return 0;   /* (see gtide) */
     /* a multiple need not be as isolated as a pair: its strong perturbers
      * are followed exactly and feel its stars, so it is as accurate at
      * gamma = 0.05 as at 0.005, only dearer. In dense knots two hard
@@ -1182,7 +1204,11 @@ void bincheck(int64_t t8, double tnow)
                 break;
             }
         }
-        if (gam > 10.0 * gfew || (!fewbody && gorb > gopen)) {
+        /* the tide across it (its orbit's size for a pair: gorb/gam scales
+         * gamma from the current separation to the apocentre; see gtide) */
+        double gto = gtide(gs, m[i]);
+        if (gam > 0.0 && isfinite(gorb)) gto *= gorb / gam;
+        if (gam > 10.0 * gfew || (!fewbody && gorb > gopen) || gto > gopen) {
             int done = 0;
             if (fewbody) {
                 int j = nearestx(i, -1);              /* on any block (see syncbody) */

@@ -52,6 +52,7 @@ EXT int nsysb, nsysh;     /* decimals of the time in snapshot names (4, more if 
 EXT int lagrangian, lverbose, restart_;
 EXT double oorta, oortb, rho0, tij[3][3], omegat;
 EXT double ttid[3][3], omega;          /* tide in internal units */
+EXT double gtidal;   /* largest |eigenvalue| bound of ttid: tide's gamma = gtidal s^3 / m */
 EXT int ltide;
 EXT double eta, etap, etas;
 EXT int niter, kmax;

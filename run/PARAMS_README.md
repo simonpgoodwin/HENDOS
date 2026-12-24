@@ -245,6 +245,16 @@ centre, y in the direction of Galactic rotation, z out of the disc. Positions
 and velocities, in and out, are in this frame. With a tide the energy the code
 reports is the Jacobi energy, which is the conserved quantity.
 
+Binaries and groups (`&binaries`) do not feel the tide inside: only their
+centre of mass does. So with a tide on, stars are made a group only if the
+tide across it is less than `gclose` of the group's own pull, and a group is
+opened when it passes `gopen`. In the solar tide that is about 2000 AU for a
+binary of 1 Msun (as its apocentre): wider binaries are integrated directly,
+feeling the tide and the Coriolis force exactly (cheaply: their periods are
+long). Still missing: a group's orientation is kept fixed in the rotating
+frame, where it should turn at minus the frame's rotation rate (0.56 rad in
+20 Myr in the solar tide). Only orientations are affected, not orbits.
+
 ### `tidal` (text, standard value `'none'`)
 - `'none'`: an isolated cluster. The other parameters in this section are ignored.
 - `'solar'`: the tidal field of the solar neighbourhood, made from `oorta`,
