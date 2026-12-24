@@ -71,6 +71,10 @@ namelists):
   278 groups set up at t = 0?).
 
 ## Code
+- The code audit of 23 December 2026 (`docs/audit_2026-12-23/STATUS.md`):
+  compile `makeics` and run its checks 12 and 13 (no gfortran where they were
+  fixed); turn grouped systems' orientation with the rotating frame when a
+  tide is on; look at the audit's six untested suspicions listed there.
 - How sensitive the results are to `gfew`.
 - The cost of setting up regularised groups (`arsetup`).
 - A regularised group sees a nearby group as a point mass until the two are
