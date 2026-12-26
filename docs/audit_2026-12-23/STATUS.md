@@ -53,8 +53,15 @@ The same reviewer, given the fixed code (c5d540b), found two things:
   made (`arplstale`). Effect small: dE/E 6.6e-8 to 6.1e-8 on the 240-star case,
   4.1e-7 against 4.3e-7 on seed 1 of the 1k multiples (within the scatter).
 - Its diff also set `NFEWFAC` to 0 (groups made however few bodies there are).
-  Not taken: unexplained, a change of policy, and it changed nothing in its own
-  case (271 groups formed either way).
+  First not taken (unexplained, and no change in its own case); then the
+  reviewer explained it: the limit (a multiple of k stars only if the main
+  integration has 2 k (k-1) bodies) was set for the old few-body integrator and
+  costs accuracy with few bodies. Checked here on 20 bound triples and 20
+  quadruples (100 AU, 5 onlookers): median energy error 1.1e-6 -> 2.4e-9
+  (triples) and 2.3e-6 -> 1.1e-7 (quadruples), worst 4.8e-6 -> 2.6e-8 and
+  3.7e-5 -> 1.1e-6, in about the same time (milliseconds either way). So
+  `NFEWFAC` = 0 since 26 December; larger clusters are unchanged (they passed
+  the limit already). Test `fewbody_small_n` now checks that the group forms.
 
 The Christmas benchmarks (2b0d56d, LANDTOL 1e-6) cannot hang in this way.
 

@@ -94,7 +94,8 @@
 #include <omp.h>
 #include "hendos.h"
 
-#define NFEWFAC 2    /* a multiple of nm stars needs NFEWFAC*nm*(nm-1) bodies to pay */
+#define NFEWFAC 0    /* >>> CHANGE HERE: a multiple of nm stars is made only if the main
+                        integration has NFEWFAC*nm*(nm-1) bodies; 0: always (see tryfew) */
 #define GMULT 5.0    /* >>> CHANGE HERE: a multiple made from a group and other bodies is
                         made if its gamma < GMULT * gfew (others: < gfew); it is opened
                         at 10 gfew */
@@ -1031,30 +1032,23 @@ static void syncbody(int l, int64_t t8)
  * stars or groups, at integer time t8 or between steps, and then
  * predicted to it - see syncbody). It is made if it has 3 to
  * KFMAX stars, its perturbation by the rest of the cluster is below
- * gfew, and it would pay: the main integration must have at least
- * NFEWFAC*nm*(nm-1) bodies (see below for why), unless it is an
- * unperturbed stable triple, which costs nothing once frozen. Returns 1
- * if the group was made. (Pairs are made in bincheck and binstart.)
+ * gfew. Returns 1 if the group was made. (Pairs are made in bincheck and
+ * binstart.)
  *
- * WHEN A GROUP PAYS. Taking nm stars out saves work only if the main
- * integration is big enough. There, each step of a close pair costs
- * about 2.5 n pair interactions (two force sums over the n bodies and
- * the prediction of all of them). The rule n >= NFEWFAC nm (nm-1),
- * NFEWFAC = 2,
- *      stars in the group        3     4     5     6
- *      bodies needed            12    24    40    60
- * was measured for the old Hermite few-body integrator, which took 2 to 4
- * times as many steps per orbit as the main integrator. The regularised
- * integrator takes 10 to 20 steps per orbit whatever the eccentricity,
- * each of about 40 force evaluations of nm(nm-1)/2 pairs plus nm times
- * the number of perturbers, so the rule is still about right (if
- * anything a little cautious). Accuracy does not depend on n at all: it
- * is set by gfew and artol. An unperturbed stable triple is always worth
- * it, whatever n is, because frozen as Kepler orbits it costs nothing.
- *
- * >>> CHANGE HERE (NFEWFAC, at the top of this file) once the break-even has
- *     been measured with the compiled code: benchmark/bench.py
- *     --skip-kira --modes nofew direct
+ * NO SIZE LIMIT (NFEWFAC = 0, since 26 December 2026). There used to be
+ * one: a multiple of nm stars was made only if the main integration had
+ * at least NFEWFAC nm (nm-1) bodies, NFEWFAC = 2 (12 for a triple, 24 for
+ * a quadruple, 60 for six), else its stars were integrated directly, as
+ * that was thought cheaper. That factor was measured for the old Hermite
+ * few-body integrator, and it cost accuracy: for 20 bound triples and 20
+ * quadruples of a 100 AU sphere with 5 onlookers, the median energy
+ * error was 1.1e-6 for triples and 2.3e-6 for quadruples with the limit,
+ * 2.4e-9 and 1.1e-7 without (worst 4.8e-6 -> 2.6e-8 and 3.7e-5 ->
+ * 1.1e-6), for about the same time (triples 1.4 times as long,
+ * quadruples 0.7). Found by the second code audit; the timings were
+ * milliseconds either way. It changes only runs with few bodies left (a
+ * few-body experiment, the end of a dissolving cluster): larger clusters
+ * passed the limit already. Set NFEWFAC to 2 to bring the limit back.
  */
 static int tryfew(int nb, const int *bod, int64_t t8, double tnow)
 {

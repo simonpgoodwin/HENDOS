@@ -320,14 +320,16 @@ def test_pythagorean_fewbody(t):
 
 
 def test_fewbody_small_n(t):
-    """With only three bodies an unstable triple is NOT taken out as a
-    group (it would not pay), but it is still integrated correctly."""
+    """With only three bodies an unstable triple is still made a group (there
+    is no lower limit on the number of bodies since 26 Dec 2026; there was
+    one, which left it in the main integration), and is integrated correctly."""
     m, pos, vel = pythagorean()
     t.write_ics('ics.dat', m, pos, vel)
     r = t.run('pyth3', 'ics.dat', run__tend=10 * TUNIT, run__tout=TUNIT,
               output__tsnap=TUNIT)
     s = r.last
-    t.check('few-body groups formed', int(s.value('few_body_groups_formed')), 0, 'equal')
+    t.check('few-body groups formed', int(s.value('few_body_groups_formed')) >= 1, True,
+            'equal')
     t.check('energy error', energy_error(s), 1e-4)
 
 

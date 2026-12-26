@@ -333,8 +333,8 @@ Closing and opening
 - `tryfreeze(k)` - freezes a regularised group of three if it is a stable
   triple, and records its energy then (`bein`).
 - `tryfew(nb,bod,t8,tnow)` - makes a regularised group of 3 or more stars if
-  it would be isolated and would pay. When it pays is explained above it;
-  `NFEWFAC` is at the top of the file.
+  it would be isolated (no limit on the number of bodies: why is explained
+  above it; `NFEWFAC` at the top of the file brings one back).
 - `bincheck(t8,tnow)` - after each block: changes, freezes, opens and closes
   groups among the bodies that have just stepped.
   Two groups are tried as one from `GGMERGE` (0.1) `gfew`; a group is opened

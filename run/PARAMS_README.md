@@ -490,12 +490,13 @@ error of 2e-6, the new one 13 s with 3e-7; on cold fractals the old code's
 energy errors were 20 to 300 (meaningless) and the new one's 1e-4. It needs
 `closebinaries` to be on.
 
-A group of 3 or more stars is only made when it saves work, which depends on
-how many bodies the main calculation has compared with the size of the group:
-12 for a group of three, 24 for four, 40 for five, 60 for six. Below those
-numbers the stars are simply left in the main calculation (pairs are always
-worth it). A stable triple is frozen whatever N is, because once frozen it
-costs nothing. The factor is `NFEWFAC` in `src/groups.c`.
+A group is made however few stars the run has. (Until 26 December 2026 a
+group of 3 or more stars was made only if the main calculation had at least
+12 bodies for a group of three, 24 for four, 40 for five and 60 for six, to
+save work; but in small-N runs that cost accuracy - for bound triples with a
+few onlookers the median energy error was 1.1e-6 with the limit and 2.4e-9
+without, in about the same time. `NFEWFAC` in `src/groups.c` brings the limit
+back, set to 2.)
 
 ### `gfew` (standard value 1.0e-2)
 A pair or group is made a regularised group if its gamma (current size) is

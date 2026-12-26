@@ -301,9 +301,11 @@ sigma_3D). How to add a new one is described in `src/io.c`, above `ananame`.
   the group by more than `gfew`, or if that is not possible the group is split
   up, because two groups see each other only as point masses. A group of three that is a
   stable hierarchy (Mardling & Aarseth 2001) and unperturbed (gamma <
-  `gclose`) is frozen as two nested Kepler orbits (no secular evolution). A
-  group of k >= 3 stars is only made if the main integration has at least
-  2 k (k-1) bodies (12, 24, 40, 60 for k = 3 to 6).
+  `gclose`) is frozen as two nested Kepler orbits (no secular evolution).
+  There is no lower limit on the number of bodies: a group is made however
+  few stars are left (since 26 December 2026; before, a group of k stars
+  needed 2 k (k-1) bodies in the main integration, which cost accuracy in
+  small-N runs).
 - **Stellar collisions and mergers** (`&collisions`): two stars that pass
   within `rcoll` (default 10 Rsun) have collided - checked from the
   closest-approach distance in the force loop plus the two-body pericentre, and
@@ -401,8 +403,8 @@ neighbour scheme, the old few-body integrator); the regularised groups were
 checked in C against very accurate direct integrations. The regression-test
 limits were first set from those models, and some have since been set from
 the C runs.
-The break-even values of the neighbour scheme (200 stars) and of
-regularised groups (`NFEWFAC`) have not yet been measured on real timings.
+The break-even of the neighbour scheme (200 stars) has not yet been measured
+on real timings.
 HENDOS has been compared with kira, PeTar and NBODY6 (`benchmark/`); what we
 know so far, and what is still to run, is in `docs/comparisons.md`.
 What is still to be done is listed in `docs/TODO.md`.

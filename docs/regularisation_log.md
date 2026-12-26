@@ -146,7 +146,8 @@ How the speed was found (from profiling):
 6. **The kira benchmark has not been rerun** with the new code. Next is
    `run_benchmarks.sh` with the user's real `makeics` initial conditions and
    kira.
-7. **Tuning, unmeasured:** `NFEWFAC` (when a multiple pays), and the
+7. **Tuning, unmeasured:** (`NFEWFAC` was measured, by the second audit on
+   26 December 2026, and set to 0: see `docs/audit_2026-12-23/STATUS.md`) the
    constants `ARCAP`, `GHORFAC`, `CAPFRAC` and `LANDTOL` in `ar.c`.
 8. **Not yet copied to the claude.ai project:** only `src/ar.c`,
    `src/hendos.h`, `src/few.c` and `src/groups.c` have been updated there.
