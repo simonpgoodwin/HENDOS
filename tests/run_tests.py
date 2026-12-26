@@ -949,6 +949,24 @@ def test_systems_agree(t):
     t.check('escaping binary: stars counted bound', int((e < 0).sum()), 0, 'equal')
 
 
+def test_landing_no_hang(t):
+    """A 240-star cluster with many regularised groups, found by the second
+    audit (26 Dec 2026): with LANDTOL 1e-9 a group's landing asked for more
+    than double precision can hold and the run hung just after 0.02 Myr. It
+    must finish (in about 15 s; the limit is 300 s) with a good energy."""
+    shutil.copy(os.path.join(HERE, 'data', 'landing_hang_240.dat'), os.path.join(t.dir, 'ics.dat'))
+    pf = t.write_params('x', 'ics.dat', run__tend=0.2, run__tout=0.01, output__tsnap=0.2)
+    try:
+        r = subprocess.run([t.hermite, os.path.basename(pf)], cwd=t.dir, capture_output=True,
+                           text=True, timeout=300)
+        rc, log = r.returncode, r.stdout
+    except subprocess.TimeoutExpired:
+        rc, log = -1, ''
+    t.check('finished (no hang)', rc, 0, 'equal')
+    e = re.findall(r'largest energy error *(\S+)', log)
+    t.check('largest energy error', float(e[-1]) if e else 1.0, 1e-6)
+
+
 def test_tide_wide_binary(t):
     """In the solar tide a 3000 AU binary is not made a group (groups do not
     feel the tide inside), while a 100 AU one is."""

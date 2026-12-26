@@ -38,6 +38,26 @@ Also corrected: the parameter guide said verbose mode lists missing sections
 (it now does) and that `runid` is at most 32 characters (now enforced); the
 Makefile said only the Fortran code has the tree.
 
+## The second look, 26 December 2026
+The same reviewer, given the fixed code (c5d540b), found two things:
+- **A hang I had brought in with fix 6.** LANDTOL 1e-9 could ask a group's
+  landing for more than double precision can hold; the group then stopped a
+  rounding error short and tried for ever (a 240-star cluster stopped just after
+  0.02 Myr). Now the landing is never asked to be closer than 4 DBL_EPSILON of
+  the stretch. The case finishes in 15 s with dE/E 6.6e-8 (as with LANDTOL
+  1e-6). Test `landing_no_hang`, which fails on c5d540b.
+- **Perturber lists after a group is opened.** Its stars other than the first
+  take new slots and were missing from nearby groups' perturber lists (their
+  tides and back-reaction) until those lists were next made. Now `opengroup`
+  puts them on (`aradd`), and every list is marked out of date after a group is
+  made (`arplstale`). Effect small: dE/E 6.6e-8 to 6.1e-8 on the 240-star case,
+  4.1e-7 against 4.3e-7 on seed 1 of the 1k multiples (within the scatter).
+- Its diff also set `NFEWFAC` to 0 (groups made however few bodies there are).
+  Not taken: unexplained, a change of policy, and it changed nothing in its own
+  case (271 groups formed either way).
+
+The Christmas benchmarks (2b0d56d, LANDTOL 1e-6) cannot hang in this way.
+
 ## Left to do
 - Compile `makeics` and run `check_findings.py --only 12 13` (needs gfortran).
 - A group's orientation is held fixed in the rotating frame (with a tide), where

@@ -75,9 +75,10 @@ log, snapshots) are left in `tests/work/<test name>/` to look at.
 | `restart_no_duplicates` | a restart from an earlier restart file | no repeated times in the analysis file, times in order |
 | `input_checks` | repeated id, negative mass, two stars at one point; zero mass | the first three refused naming the problem; zero mass runs |
 | `systems_agree` | 30 binaries and an escaping binary | header `virial_ratio_systems` and binary count agree with `hendosanalysis.py`; neither star of the escaping binary counted bound |
+| `landing_no_hang` | a 240-star cluster with many regularised groups (from the second audit) | finishes (it used to hang), energy good to 1e-6 |
 | `tide_wide_binary` | a 3000 AU and a 100 AU binary in the solar tide | the first is not grouped, the second is |
 
-The last ten were added after the code audit of 23 December 2026, one for each
+`landing_no_hang` uses the initial conditions in `tests/data/`. The ten before it were added after the code audit of 23 December 2026, one for each
 fault the tests had not caught: until then every test but the merger tests ran
 with `rcoll` = 0.
 

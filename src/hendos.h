@@ -169,6 +169,8 @@ void aralloc(int ng);
 void arreset(int k);
 void armovegroup(int from, int to);
 void premap(int from, int to);
+void aradd(int i, int nm, const int *list);
+void arplstale(void);
 void ardirty(void);
 void arstart(int k, int64_t t8);
 void arshift(int k);

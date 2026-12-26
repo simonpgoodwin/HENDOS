@@ -731,6 +731,7 @@ static void closegroup(int nm, const int *list, int mode, int64_t t8, double tno
         }
         arstart(k, t8);
     }
+    arplstale();
     ardirty();
 }
 
@@ -795,6 +796,7 @@ static void opengroup(int i, int64_t t8, double tnow, int *nm, int *list)
     treevalid = 0;
     /* forces on the stars and their first timesteps (at least the c.o.m.
      * level, so the step divides t8) */
+    aradd(i, *nm, list);
     startbody(*nm, list, t8, levc);
 }
 

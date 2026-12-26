@@ -103,7 +103,11 @@
  * pericentre, whose stretch ended at pericentre, picked up dE/E = 1.2e-3
  * (energy good to 4e-9 before the Taylor step); with 1e-9 it is below 1e-8
  * (code audit, 23 December 2026). On the 1k multiples benchmark 1e-9 costs
- * about 3% and makes no measurable difference there. Iterating the secant
+ * about 3% and makes no measurable difference there. But the landing is
+ * never asked to be closer than 4 DBL_EPSILON of the stretch: 1e-9 of a
+ * short last step can be below what t can hold, and a group then stopped a
+ * rounding error short and tried for ever (the run hung: second audit, 26
+ * December 2026; test landing_no_hang). Iterating the secant
  * to 1e-14 instead took six extrapolated steps per landing, and with short
  * stretches (strong perturbers with short steps) that was 84% of all the
  * work. (A better test would compare the leftover with the closest pair's
@@ -151,6 +155,7 @@
  * Every group here has its own work and its own memory, so the groups
  * are integrated in parallel (aradvance); mergers are done one at a time.
  * ============================================================== */
+#include <float.h>
 #include <omp.h>
 #include "hendos.h"
 
@@ -204,6 +209,38 @@ static double tolt(void) { return 0.5 * tick; }
 static void arcapnew(int k, int64_t t8);
 
 void ardirty(void) { pdirty = 1; }
+
+/* every perturber list is out of date (bodies have changed slots) */
+void arplstale(void)
+{
+    for (int k = 0; k < nbin; k++) plok[k] = 0;
+}
+
+/* the c.o.m. body i has just been split into the nm bodies list[]: put
+ * them on the perturber list of every group that had i on its own. (The
+ * first star takes over i's slot, so it is there already; without this
+ * the others are left out of the tides on, and the corrections for, the
+ * groups near by until those next make a list.) The lists are also
+ * marked as out of date, so that the next search does not reuse them. */
+void aradd(int i, int nm, const int *list)
+{
+    for (int k = 0; k < nbin; k++) {
+        plok[k] = 0;
+        if (bmode[k] != 2 || bcm[k] == i) continue;
+        int has = 0;
+        for (int q = 0; q < npl[k] && !has; q++) has = plist[k][q] == i;
+        if (!has) continue;
+        if (npl[k] + nm > plcap[k]) {
+            plcap[k] = npl[k] + nm + npl[k] / 2 + 16;
+            plist[k] = realloc(plist[k], sizeof(int) * (size_t)plcap[k]);
+            if (!plist[k]) die("out of memory (perturber list)");
+        }
+        for (int l = 0; l < nm; l++)
+            if (list[l] != i) plist[k][npl[k]++] = list[l];
+    }
+    pdirty = 1;
+}
+
 
 void aralloc(int ng)
 {
@@ -914,7 +951,9 @@ static void arintegrate(int k)
             int ok = 0;
             memcpy(yb, yn, sizeof yb);
             for (int it = 0; it < 30; it++) {
-                if (fabs(t1 - dtot) <= LANDTOL * rem) {
+                /* (never asking for more than t itself can hold: otherwise the
+                 * group can stop a rounding error short and try for ever) */
+                if (fabs(t1 - dtot) <= fmax(LANDTOL * rem, 4.0 * DBL_EPSILON * dtot)) {
                     ok = 1;
                     break;
                 }
