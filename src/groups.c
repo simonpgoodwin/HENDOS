@@ -94,8 +94,6 @@
 #include <omp.h>
 #include "hendos.h"
 
-#define NFEWFAC 0    /* >>> CHANGE HERE: a multiple of nm stars is made only if the main
-                        integration has NFEWFAC*nm*(nm-1) bodies; 0: always (see tryfew) */
 #define GMULT 5.0    /* >>> CHANGE HERE: a multiple made from a group and other bodies is
                         made if its gamma < GMULT * gfew (others: < gfew); it is opened
                         at 10 gfew */
@@ -1035,26 +1033,26 @@ static void syncbody(int l, int64_t t8)
  * gfew. Returns 1 if the group was made. (Pairs are made in bincheck and
  * binstart.)
  *
- * NO SIZE LIMIT (NFEWFAC = 0, since 26 December 2026). There used to be
- * one: a multiple of nm stars was made only if the main integration had
- * at least NFEWFAC nm (nm-1) bodies, NFEWFAC = 2 (12 for a triple, 24 for
- * a quadruple, 60 for six), else its stars were integrated directly, as
- * that was thought cheaper. That factor was measured for the old Hermite
- * few-body integrator, and it cost accuracy: for 20 bound triples and 20
+ * NO SIZE LIMIT. There used to be one: a multiple of nm stars was made
+ * only if the main integration had at least NFEWFAC nm (nm-1) bodies,
+ * NFEWFAC = 2 (12 for a triple, 24 for a quadruple, 60 for six), else its
+ * stars were integrated directly, unless they were a stable triple to be
+ * frozen. That factor was measured for the old Hermite few-body
+ * integrator, and it cost accuracy: for 20 bound triples and 20
  * quadruples of a 100 AU sphere with 5 onlookers, the median energy
  * error was 1.1e-6 for triples and 2.3e-6 for quadruples with the limit,
  * 2.4e-9 and 1.1e-7 without (worst 4.8e-6 -> 2.6e-8 and 3.7e-5 ->
- * 1.1e-6), for about the same time (triples 1.4 times as long,
- * quadruples 0.7). Found by the second code audit; the timings were
- * milliseconds either way. It changes only runs with few bodies left (a
- * few-body experiment, the end of a dissolving cluster): larger clusters
- * passed the limit already. Set NFEWFAC to 2 to bring the limit back.
+ * 1.1e-6), for about the same time (milliseconds either way). Found by
+ * the second code audit; set to 0 on 26 December 2026 and taken out of
+ * the code on 27 December (the limit is in git, commit 36a40f1, if it is
+ * ever wanted back). It changed only runs with few bodies left: larger
+ * clusters passed the limit already.
  */
 static int tryfew(int nb, const int *bod, int64_t t8, double tnow)
 {
     int nm = 0;
-    vec3 xm[KFMAX], um[KFMAX], xg[KFMAX], ug[KFMAX];
-    double mm[KFMAX], mt = 0.0, xc[3] = {0, 0, 0}, vcm[3] = {0, 0, 0}, gsize = 0.0, gam, tp2;
+    vec3 xm[KFMAX], xg[KFMAX], ug[KFMAX];
+    double mt = 0.0, xc[3] = {0, 0, 0}, vcm[3] = {0, 0, 0}, gsize = 0.0, gam, tp2;
     /* a regularised group between the steps of its c.o.m. is known only
      * through its interpolated dense output, which for a hard, eccentric
      * binary can be wrong in energy by 1e-4 of its (large) binding energy;
@@ -1069,15 +1067,11 @@ static int tryfew(int nb, const int *bod, int64_t t8, double tnow)
         if (nm + nk > KFMAX) return 0;
         if (k < 0) {
             memcpy(xm[nm], rp[i], sizeof(vec3));
-            memcpy(um[nm], vp[i], sizeof(vec3));
-            mm[nm] = m[i];
         } else {
             grpcomp(k, rp[i], vp[i], tnow, &nk, xg, ug);
             if (nm + nk > KFMAX) return 0;
             for (int l = 0; l < nk; l++) {
                 memcpy(xm[nm + l], xg[l], sizeof(vec3));
-                memcpy(um[nm + l], ug[l], sizeof(vec3));
-                mm[nm + l] = bmass[k][l];
             }
         }
         nm += nk;
@@ -1116,15 +1110,6 @@ static int tryfew(int nb, const int *bod, int64_t t8, double tnow)
      * test as in bincheck): found making and opening the same triple
      * 22,000 times in 0.2 Myr */
     if (grpworst(xc, mt, gsize, nb, bod, tnow, gfew) >= 0) return 0;
-    /* would it pay? */
-    if (n < NFEWFAC * nm * (nm - 1)) {
-        int stable, i1, i2, i3;
-        double rel[6], rel2[6], qin, qout;
-        if (nm != 3 || gam >= gclose) return 0;
-        hierarchy(mm, xm, um, &stable, &i1, &i2, &i3, rel, rel2, &qin, &qout);
-        if (!stable) return 0;
-        if (rcoll > 0.0 && qin < rcolli) return 0;
-    }
     /* make it: bring every body to t8 (see syncbody), open the groups,
      * then close all the stars together */
     for (int b = 0; b < nb; b++) syncbody(bod[b], t8);

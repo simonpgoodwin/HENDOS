@@ -495,8 +495,8 @@ group of 3 or more stars was made only if the main calculation had at least
 12 bodies for a group of three, 24 for four, 40 for five and 60 for six, to
 save work; but in small-N runs that cost accuracy - for bound triples with a
 few onlookers the median energy error was 1.1e-6 with the limit and 2.4e-9
-without, in about the same time. `NFEWFAC` in `src/groups.c` brings the limit
-back, set to 2.)
+without, in about the same time. The limit has been taken out of the code; it
+is in git, commit 36a40f1, if it is ever wanted back.)
 
 ### `gfew` (standard value 1.0e-2)
 A pair or group is made a regularised group if its gamma (current size) is
