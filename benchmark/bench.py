@@ -71,7 +71,7 @@ sys.path.insert(0, os.path.join(HERE, '..', 'analysis'))
 sys.path.insert(0, HERE)
 import hendosanalysis as ha                                   # noqa: E402
 from hendosio import Run                                      # noqa: E402
-from starlabio import (G_PHYS, Units, hendos_to_dyn, kinetic_energy,   # noqa: E402
+from starlabio import (G_PHYS, hendos_to_dyn, kinetic_energy,   # noqa: E402
                        potential_energy, read_dyn, system_points)
 
 # ----------------------------------------------------------------------

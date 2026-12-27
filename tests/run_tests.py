@@ -38,7 +38,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'analysis'))
-from hendosio import read_snapshot, read_header  # noqa: E402
+from hendosio import read_snapshot  # noqa: E402
 
 # the units of the code: G = 1 with Msun and pc
 GMSUN = 1.32712440018e20        # m^3 s^-2

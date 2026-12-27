@@ -22,7 +22,7 @@ static const char *DLINE =
 static const char *SLINE =
     " ------------------------------------------------------------------------------";
 
-double walltime(void) { return omp_get_wtime() - clock0; }
+static double walltime(void) { return omp_get_wtime() - clock0; }
 void startclock(void)
 {
     clock0 = omp_get_wtime();
@@ -295,7 +295,7 @@ static void indexsort(int nn, const double *a, int *idx)
 
 /* Lagrangian radii (pc) about the centre of mass cm for the mass
  * fractions frac[0..nf-1], which must be in increasing order */
-void lagradii(int nf, const double *frac, double *rl)
+static void lagradii(int nf, const double *frac, double *rl)
 {
     double *r2 = xalloc(sizeof(double) * (size_t)n), mt = 0.0, mc = 0.0;
     int *idx = xalloc(sizeof(int) * (size_t)n), k = 0;
@@ -454,7 +454,7 @@ static void findsystems(double tnow)
     free(bx); free(bu); free(bm); free(bn); free(near); free(alive);
 }
 
-void diagnose(double time)
+static void diagnose(double time)
 {
     static const double frac[3] = {0.1, 0.5, 0.9};
     double ecorr = 0.0;
@@ -730,7 +730,7 @@ static void hdrv(FILE *f, const char *key, const double *val, int nv)
 }
 
 /* the header lines common to every output file */
-void hdrcommon(FILE *f)
+static void hdrcommon(FILE *f)
 {
     char date[64];
     time_t now = time(NULL);

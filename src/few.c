@@ -11,7 +11,7 @@
 
 /* semi-major axis a (negative if unbound), eccentricity and specific
  * angular momentum h of the relative orbit rr, vr with G*(mass) = mu */
-void elements(double mu, const double rr[3], const double vr[3], double *a, double *ecc,
+static void elements(double mu, const double rr[3], const double vr[3], double *a, double *ecc,
               double h[3])
 {
     double e = 0.5 * dot3(vr, vr) - mu / norm3(rr);

@@ -71,7 +71,6 @@ EXT int nompmin, nompj, nthreads;
 /* ---- units and the block-timestep clock ------------------------- */
 EXT double vunit, tunit;               /* km/s and Myr per internal unit */
 EXT double dtmax, tick;                /* output interval, one tick (internal) */
-EXT int64_t tend8;                     /* ticks in one output interval */
 EXT double tbase;                      /* internal time of integer clock zero */
 
 /* ---- the bodies ------------------------------------------------- */
@@ -126,20 +125,16 @@ void ensname(const char *name, int k, char *out);
 void checkdatadir(void);
 void allocarrays(void);
 void readic(void);
-void diagnose(double time);
-void lagradii(int nf, const double *frac, double *rl);
 void startinfo(int nout);
 void statusout(int iout, int nout, double time, int64_t nblock, int64_t nforce);
 void endinfo(double time, int64_t nforce);
 void snapname(double time, char *fname);
 void snapshot(double time, int64_t nforce);
-void hdrcommon(FILE *f);
 void ana_init(void);
 void trimafter(const char *fname, double tcut);
 void ana_do(double time);
 void ana_end(void);
 void checkrunid(int nsnap, int nana);
-double walltime(void);
 void startclock(void);
 void restartcounters(int64_t nblock, int64_t nforce);
 /* force.c */
@@ -180,13 +175,9 @@ void arsync(double tsync);
 void arcorrect(void);
 double arpotcorr(double t, int pred);
 /* few.c */
-void elements(double mu, const double rr[3], const double vr[3], double *a, double *ecc,
-              double h[3]);
 void hierarchy(const double mm[3], vec3 x[3], vec3 vv[3], int *stable, int *i1, int *i2,
                int *i3, double rel[6], double rel2[6], double *qin, double *qout);
 /* groups.c */
-void kepler(double mu, const double r0[3], const double v0[3], double dt, double r1[3],
-            double v1[3]);
 void grpcomp(int k, const double xc[3], const double vc_[3], double tnow, int *nm,
              vec3 xm[KFMAX], vec3 um[KFMAX]);
 double grpeint(int nm, const double *mm, vec3 xm[KFMAX], vec3 um[KFMAX]);

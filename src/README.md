@@ -134,7 +134,7 @@ Set-up
 - `typecode(name)` - the type code of a type name (any case), 0 if unknown.
 
 Diagnostics
-- `diagnose(time)` - energies (including the internal energy of every group,
+- `diagnose(time)` (internal) - energies (including the internal energy of every group,
   `emerged` for mergers, and the bookkeeping for frozen triples), centre of
   mass, velocity dispersion and the 10/50/90% Lagrangian radii; then
   `findsystems`.
@@ -142,12 +142,12 @@ Diagnostics
   body (bound mutual nearest neighbours, merged up to `SYSMAX` = 4 stars):
   `qsys`, `sigsys`, `sigstars`, `ecl`, `nsysb`, `nsysh`. The same rule as
   `dynamical_systems` in `analysis/hendosanalysis.py`; keep the two the same.
-- `lagradii(nf,frac,rl)` - Lagrangian radii for any list of mass fractions.
+- `lagradii(nf,frac,rl)` (internal) - Lagrangian radii for any list of mass fractions.
 - `indexsort`, `cmpidx` - the index that sorts an array.
 - `typecounts(out)` - text giving the number of each particle type.
 
 Screen
-- `startclock`, `walltime`, `restartcounters`, `hms` - clocks and the counters
+- `startclock`, `walltime` (internal), `restartcounters`, `hms` - clocks and the counters
   each output interval is measured from.
 - `startinfo(nout)` - the header at the start of a run.
 - `statusout(...)` - one line (standard) or a block (verbose) at every output
@@ -156,7 +156,7 @@ Screen
 
 Files
 - `hdrs`, `hdrd`, `hdri`, `hdrv` - write one `# key = value` header line.
-- `hdrcommon(f)` - the header lines common to every output file.
+- `hdrcommon(f)` (internal) - the header lines common to every output file.
 - `hdrphysics(f)` - the header lines that depend on which physics is on,
   each block written only when its physics is on. **>>> New physics adds
   its word to `physics` and its block here.**
@@ -244,7 +244,7 @@ are explained at the top of the file.
 - `treeperturb(...)` - the perturbation sum on a group, used by `gperturb`.
 
 ## few.c - few-body tools (uses nothing else)
-- `elements(mu,rr,vr,a,ecc,h)` - semi-major axis, eccentricity and angular
+- `elements(mu,rr,vr,a,ecc,h)` (internal) - semi-major axis, eccentricity and angular
   momentum of a two-body orbit.
 - `hierarchy(...)` - is a triple a stable hierarchy (Mardling & Aarseth
   2001)? It returns the inner pair, the outer star and the two orbits.
@@ -292,7 +292,7 @@ How groups are closed, opened and frozen is explained at the top of the file.
 
 Kepler orbits and groups
 - `grpeint(nm,mm,xm,um)` - internal energy of a few stars.
-- `kepler(mu,r0,v0,dt,r1,v1)` - advances a bound two-body orbit by `dt`
+- `kepler(mu,r0,v0,dt,r1,v1)` (internal) - advances a bound two-body orbit by `dt`
   exactly. Kepler's equation is solved by safeguarded Newton iteration in a
   bracket of ±2 about the mean-anomaly change, which always holds the root.
 - `grpcomp(k,xc,vcm,tnow,nm,xm,um)` - positions and velocities now of the

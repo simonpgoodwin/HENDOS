@@ -202,6 +202,8 @@ static void runensemble(const char *exe)
     if (nfail > 0) exit(1);
 }
 
+static int64_t tend8;   /* ticks in one output interval */
+
 int main(int argc, char **argv)
 {
     int nsince = 0, iout0 = 0, nout, nsnap = 0, nana = 0, nrest = 0, member = 0, iout;

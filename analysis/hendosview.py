@@ -29,7 +29,6 @@ import os
 import sys
 
 import numpy as np
-import matplotlib
 import matplotlib.pyplot as plt
 from matplotlib import animation
 from matplotlib.colors import LinearSegmentedColormap, LogNorm, Normalize

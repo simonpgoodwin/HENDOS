@@ -177,7 +177,7 @@ double grpeint(int nm, const double *mm, vec3 xm[KFMAX], vec3 um[KFMAX])
 /* advance a bound two-body relative orbit (G(m1+m2) = mu) by dt with
  * the f and g functions and the eccentric anomaly difference (Danby
  * 1988). Exact; dt is reduced modulo the period. */
-void kepler(double mu, const double r0[3], const double v0[3], double dt, double r1[3],
+static void kepler(double mu, const double r0[3], const double v0[3], double dt, double r1[3],
             double v1[3])
 {
     const double twopi = 6.283185307179586;
