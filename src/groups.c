@@ -573,7 +573,12 @@ void collcheck(int64_t t8, double tnow)
         }
         double rsep = norm3(rr), q = pericentre(m[i] + m[j], rr, vr);
         if (rsep < rcolli || (q < rcolli && dot3(rr, vr) < 0.0)) {
-            if (!mergers) collision(i, j, rsep, q, tnow);
+            /* only two single stars have collided: a star near a group's
+             * c.o.m. may be far from all its stars, so the group is opened
+             * (and its stars tested next time) whether or not mergers are on
+             * (review, 28 Dec 2026: with mergers off, a star passing a
+             * binary's c.o.m. used to stop the run) */
+            if (!mergers && ib[i] < 0 && ib[j] < 0) collision(i, j, rsep, q, tnow);
             if (ib[i] >= 0) {
                 if (tk[i] == t8) opengroup(i, t8, tnow, &nm, list);
             } else if (ib[j] >= 0) {
@@ -581,6 +586,13 @@ void collcheck(int64_t t8, double tnow)
             } else {
                 mergestars(i, j, t8, tnow);
             }
+            /* startbody (in mergestars and opengroup) left only the new
+             * bodies in the active list; bincheck, next, must see every body
+             * that has just stepped (review, 28 Dec 2026: the others were
+             * checked a step late) */
+            nact = 0;
+            for (int l = 0; l < n; l++)
+                if (tk[l] == t8) ilist[nact++] = l;
             break;
         }
     }

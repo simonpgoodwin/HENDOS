@@ -46,6 +46,7 @@ EXT char pfilename[NSTR];
 EXT double tend, tout, eps, eps2, tsnap, dewarn, trestart, tana;
 EXT double tcarry;
 EXT int snapdec;
+EXT int64_t nacdrop;  /* neighbours not added to a full list (acadded) */
 /* the cluster with every bound system as one body (findsystems in io.c) */
 EXT double qsys, sigsys, sigstars, ecl, ecl0, demaxcl;
 EXT int nsysb, nsysh;     /* decimals of the time in snapshot names (4, more if needed) */   /* time (Myr) a run carries on from (restart or snapshot) */

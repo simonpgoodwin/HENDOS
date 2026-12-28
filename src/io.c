@@ -677,6 +677,9 @@ void statusout(int iout, int nout, double time, int64_t nblock, int64_t nforce)
         if (useac)
             printf("   neighbour scheme        %lld full sums, %lld neighbour sums this interval\n",
                    (long long)(nregular - nregular0), (long long)(nirregular - nirregular0));
+        if (useac && nacdrop > 0)
+            printf("   neighbours not added    %lld so far (a full list; see acadded)\n",
+                   (long long)nacdrop);
         if (rcoll > 0.0)
             printf("   mergers                 %lld this interval, %lld so far;  stars left %d\n",
                    (long long)(nmerged - nmerged0), (long long)nmerged, ntot);
@@ -706,6 +709,10 @@ void endinfo(double time, int64_t nforce)
     printf("  run %s finished at t = %.4f Myr\n", runid, time);
     printf("  star steps             %14lld\n", (long long)nforce);
     printf("  largest energy error   %14.3E\n", demax);
+    if (nacdrop > 0)
+        printf(" WARNING: %lld time(s) a neighbour could not be added to a full neighbour list\n"
+               "          (the star missed its force until its next regular step; raise nnbmax)\n",
+               (long long)nacdrop);
     printf("  ... of the cluster's   %14.3E  (each bound system as one body)\n", demaxcl);
     printf("  wall time              %14s\n", hms(walltime(), b));
     if (closebinaries)

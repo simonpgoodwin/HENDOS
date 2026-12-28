@@ -74,6 +74,9 @@ The softening length: the force between two particles is calculated as if
 their separation were sqrt(r^2 + eps^2). 0 means no softening, which is what a
 collisional calculation wants. If `eps` is greater than 0 the binary treatment
 (`&binaries`) is switched off, because the Kepler orbits it uses are unsoftened.
+With the tree, the multipoles of distant boxes are not softened (only the
+stars summed directly are), so their forces differ by about (eps/d)^2 for a box
+d away.
 
 ---
 
@@ -576,7 +579,10 @@ of, so the energy error on the screen is still a true check of the
 integration.
 
 `.false.`: the run stops with an alert giving the two stars, as it did before
-mergers were added.
+mergers were added. Only two single
+stars count: a star that passes close to a binary's (or a group's) centre of
+mass may be far from both its stars, so the group is opened and its stars are
+tested in their turn, as with mergers on.
 
 ## `&integrator` - the Hermite integrator and its timesteps
 

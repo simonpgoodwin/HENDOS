@@ -951,6 +951,51 @@ def test_systems_agree(t):
     t.check('escaping binary: stars counted bound', int((e < 0).sum()), 0, 'equal')
 
 
+def test_star_through_binary_com(t):
+    """With mergers off, a test particle (mass 0, so the binary stays a
+    Kepler binary; fewbody off, so it is not taken into a group with it)
+    flying through a 100 AU binary's centre of mass, far from both stars, is
+    not a collision (it used to stop the run: review, 28 Dec 2026)."""
+    mk, pk, vk, per = binary(0.5, 0.5, 100 * AU, 0.0)
+    om, op, ov = _onlookers()
+    p0 = np.array([[0.0, 0.0, -0.01]])                     # 0.01 pc below, on the axis
+    v0 = np.array([[0.0, 0.0, 5.0]])                       # 5 km/s up the axis
+    t.write_ics('ics.dat', np.concatenate([mk, [0.0], om]), np.vstack([pk, p0, op]),
+                np.vstack([vk, v0, ov]))
+    rc, log = _hermite(t, 'x', run__tend=0.01, run__tout=0.001, collisions__rcoll=10.0,
+                       collisions__mergers=False, binaries__fewbody=False)
+    t.check('run not stopped', rc == 0 and 'STELLAR COLLISION' not in log, True, 'equal')
+
+
+def test_ensemble_summary(t):
+    """The ensemble summary has one column per value even when a quantity
+    gives different values for different members (its rows used to be out
+    of step with the header: review, 28 Dec 2026)."""
+    import hendosanalysis as ha
+    import hendosensemble as he
+    from hendosio import Ensemble
+    for i in (1, 2):
+        t.write_ics('ics_e%03d.dat' % i, *plummer(50, 0.5, 0.5, i))
+    t.write_ics('ics.dat', *plummer(50, 0.5, 0.5, 1))
+    pf = t.write_params('e', 'ics.dat', run__nensemble=2, run__tend=0.25, run__tout=0.25,
+                        output__tsnap=0.25)
+    subprocess.run([t.hermite, os.path.basename(pf)], cwd=t.dir, capture_output=True)
+
+    @ha.quantity('test varying keys', 'a quantity with other keys for member 2')
+    def _varying(snap):
+        return {'a': 1.0} if snap.header.get('ensemble_member') == '1' else {'a': 1.0, 'b': 2.0}
+    try:
+        path = he.collate_summary(Ensemble(t.dir, 'e'), t.dir)
+    finally:
+        del ha.QUANTITIES['test varying keys']
+    lines = [x.split() for x in open(path) if x.strip() and x[0] != '#']
+    cols = [x for x in open(path) if x.startswith('# columns')][0].split('=', 1)[1].split()
+    t.check('rows', len(lines), 2, 'equal')
+    t.check('values in each row = columns', all(len(x) == len(cols) for x in lines), True, 'equal')
+    k = cols.index('test_varying_keys_b')
+    t.check('missing value is nan for member 1', lines[0][k].lower(), 'nan', 'equal')
+
+
 def test_landing_no_hang(t):
     """A 240-star cluster with many regularised groups, found by the second
     audit (26 Dec 2026): with LANDTOL 1e-9 a group's landing asked for more

@@ -95,16 +95,26 @@ def collate_summary(ens, out):
     names = list(ha.QUANTITIES)
     columns = ['member', 'snapshots', 't_end', 'n'] + list(SUMMARY_KEYS)
     units = ['-', '-', 'Myr', '-'] + ['-'] * len(SUMMARY_KEYS)
+    # every quantity of every member first, so that the columns are the
+    # union over the members: a quantity that gives a dictionary may give
+    # other keys (or nothing) for another member, and its row then used to
+    # be out of step with the header (review, 28 Dec 2026)
+    lasts = [run.snapshot(run.nsnap - 1) for run in ens.runs]
+    results = [{name: ha.QUANTITIES[name][0](last) for name in names} for last in lasts]
+    labels = {}
     for name in names:
-        func, label, unit = ha.QUANTITIES[name]
-        result = func(ens.runs[0].snapshot(ens.runs[0].nsnap - 1))
-        labels = list(result) if isinstance(result, dict) else ['']
-        for lab in labels:
+        labs = []
+        for res in results:
+            r = res[name]
+            for lab in (list(r) if isinstance(r, dict) else ['']):
+                if lab not in labs:
+                    labs.append(lab)
+        labels[name] = labs
+        for lab in labs:
             columns.append(slug(name) + ('_' + slug(lab) if lab else ''))
-            units.append(unit or '-')
+            units.append(ha.QUANTITIES[name][2] or '-')
     rows = []
-    for member, run in zip(ens.members, ens.runs):
-        last = run.snapshot(run.nsnap - 1)
+    for member, run, last, res in zip(ens.members, ens.runs, lasts, results):
         row = ['%6d' % member, '%6d' % run.nsnap, fmt(last.time), '%8d' % last.n]
         for key in SUMMARY_KEYS:
             try:
@@ -112,9 +122,10 @@ def collate_summary(ens, out):
             except (KeyError, ValueError):
                 row.append(fmt(np.nan))
         for name in names:
-            result = ha.QUANTITIES[name][0](last)
-            values = result.values() if isinstance(result, dict) else [result]
-            row += [fmt(np.nan if v is None else v) for v in values]
+            r = res[name]
+            for lab in labels[name]:
+                v = r.get(lab) if isinstance(r, dict) else (r if lab == '' else None)
+                row.append(fmt(np.nan if v is None else v))
         rows.append(row)
     path = os.path.join(out, ens.name + '_ens_summary.dat')
     write_table(path, common_keys(ens) + [('contents', 'each member at its last snapshot')],

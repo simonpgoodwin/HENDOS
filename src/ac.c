@@ -471,7 +471,16 @@ void acadded(int jn, int i0)
         int *list = nbl + (size_t)i * (size_t)nnbmax, has = 0;
         for (int k = 0; k < nnb[i]; k++)
             if (list[k] == i0) has = 1;
-        if (has && nnb[i] < nnbmax) list[nnb[i]++] = jn;
+        if (has) {
+            if (nnb[i] < nnbmax) list[nnb[i]++] = jn;
+            else {
+                /* the list is full (several groups in it opened before its
+                 * next regular step): jn is then in neither force until that
+                 * step. Counted and reported, not silent (review, 28 Dec 2026) */
+#pragma omp atomic
+                nacdrop++;
+            }
+        }
     }
 }
 

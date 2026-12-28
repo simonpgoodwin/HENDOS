@@ -1244,6 +1244,13 @@ void arcorrect(void)
          * against the group's stars, not just its c.o.m. (see TIMESTEPS) */
         if (tp2 < tpair2[i]) tpair2[i] = tp2;
         if (r2m < rmin2[i]) rmin2[i] = r2m;
+        /* with a tide, the jerk has the Coriolis term 2 omega x (da/dt);
+         * tideadd made it from the force before this correction, so the
+         * correction's own share is added here (review, 28 Dec 2026) */
+        if (ltide) {
+            jk[0] += 2.0 * omega * a[1];
+            jk[1] -= 2.0 * omega * a[0];
+        }
         for (int q = 0; q < 3; q++) {
             f0p[i][q] += a[q];
             f1p[i][q] += jk[q];

@@ -75,6 +75,8 @@ log, snapshots) are left in `tests/work/<test name>/` to look at.
 | `restart_no_duplicates` | a restart from an earlier restart file | no repeated times in the analysis file, times in order |
 | `input_checks` | repeated id, negative mass, two stars at one point; zero mass | the first three refused naming the problem; zero mass runs |
 | `systems_agree` | 30 binaries and an escaping binary | header `virial_ratio_systems` and binary count agree with `hendosanalysis.py`; neither star of the escaping binary counted bound |
+| `star_through_binary_com` | mergers off, fewbody off: a test particle flying through a 100 AU Kepler binary's centre of mass | the run is not stopped as a collision |
+| `ensemble_summary` | an ensemble whose members give a quantity with different values | every row of the summary has one value per column; missing ones are nan |
 | `landing_no_hang` | a 240-star cluster with many regularised groups (from the second audit) | finishes (it used to hang), energy good to 1e-6 |
 | `tide_wide_binary` | a 3000 AU and a 100 AU binary in the solar tide | the first is not grouped, the second is |
 

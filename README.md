@@ -383,7 +383,7 @@ the code was translated to C, and fixed in both.
   the window short.
 
 ## Testing
-`tests/run_tests.py` runs `hermite` on 36 small problems with known answers
+`tests/run_tests.py` runs `hermite` on 38 small problems with known answers
 (two-body orbits, the Pythagorean problem, a frozen triple, a Plummer sphere
 by direct sums, with the neighbour scheme, the tree and a tide, the tree with
 binaries, with one and two threads and through a restart, a merger, restarts,
@@ -394,7 +394,7 @@ checks each against a tolerance. Run it after every change. See
 `tests/README.md`.
 
 ## Status
-The N-body code (C) has been compiled with gcc 13 and run. It passes all 36
+The N-body code (C) has been compiled with gcc 13 and run. It passes all 38
 regression tests, also with gcc's address and
 undefined-behaviour checks on, and it has been run on clusters with many
 primordial binaries. The algorithms were also checked with Python models as
